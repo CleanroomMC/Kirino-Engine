@@ -46,10 +46,6 @@ public final class KirinoCommonCore {
     //</editor-fold>
 
     public static void identifyMods(List<ModContainer> mods) {
-        if (!KirinoConfig.isEnabled()) {
-            return;
-        }
-
         mods.add(new InjectedModContainer(new KirinoEngineModContainer(), FMLSanityChecker.fmlLocation));
         mods.add(new InjectedModContainer(new KirinoECSModContainer(), FMLSanityChecker.fmlLocation));
         mods.add(new InjectedModContainer(new KirinoGLModContainer(), FMLSanityChecker.fmlLocation));
