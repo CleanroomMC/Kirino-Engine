@@ -8,7 +8,6 @@ import com.cleanroommc.kirino.ui.simpletext.facade.FontRendererFacade;
 import com.cleanroommc.kirino.ui.simpletext.facade.SimpleTextFontRendererFacade;
 import com.cleanroommc.kirino.ui.simpletext.glyph.GlyphMetrics;
 import com.cleanroommc.kirino.ui.simpletext.glyph.GlyphMetricsStore;
-import com.cleanroommc.kirino.ui.simpletext.sdf.SDFRenderOptions;
 import com.cleanroommc.kirino.ui.simpletext.text.*;
 import com.cleanroommc.kirino.ui.transform.UiTransformContext;
 import com.cleanroommc.kirino.utils.ResourceLocation;
@@ -57,7 +56,7 @@ public class SimpleTextRuntime implements AutoCloseable {
     private final SimpleTextProducer textProducer;
     private final SimpleTextProducer dummyTextProducer;
     private UiTransformContext transformContext = UiTransformContext.ndc();
-    private SDFRenderOptions renderOptions = SDFRenderOptions.DEFAULT;
+    private RenderOptions renderOptions = RenderOptions.DEFAULT;
 
     private final ParagraphLineBreaker paragraphLineBreaker;
 
@@ -219,7 +218,7 @@ public class SimpleTextRuntime implements AutoCloseable {
         }
     }
 
-    private SimpleTextRuntime beginInternal(UiTransformContext context, SDFRenderOptions options) {
+    private SimpleTextRuntime beginInternal(UiTransformContext context, RenderOptions options) {
         textProducer.beginBatch();
         if (context.isDefault()) {
             underlineGui.begin();
@@ -236,7 +235,7 @@ public class SimpleTextRuntime implements AutoCloseable {
     @CanIgnoreReturnValue
     @NonNull
     public SimpleTextRuntime begin() {
-        return beginInternal(UiTransformContext.ndc(), SDFRenderOptions.DEFAULT);
+        return beginInternal(UiTransformContext.ndc(), RenderOptions.DEFAULT);
     }
 
     @CanIgnoreReturnValue
@@ -246,12 +245,12 @@ public class SimpleTextRuntime implements AutoCloseable {
 
         validateTransform(context);
 
-        return beginInternal(context, SDFRenderOptions.DEFAULT);
+        return beginInternal(context, RenderOptions.DEFAULT);
     }
 
     @CanIgnoreReturnValue
     @NonNull
-    public SimpleTextRuntime begin(@NonNull UiTransformContext context, @NonNull SDFRenderOptions options) {
+    public SimpleTextRuntime begin(@NonNull UiTransformContext context, @NonNull RenderOptions options) {
         Preconditions.checkNotNull(context);
         Preconditions.checkNotNull(options);
 
@@ -267,7 +266,7 @@ public class SimpleTextRuntime implements AutoCloseable {
         try {
             textProducer.endBatch();
             underlineGui.endDraw();
-            if (!SDFRenderOptions.DEFAULT.equals(renderOptions)) {
+            if (!RenderOptions.DEFAULT.equals(renderOptions)) {
                 textConsumer.consume(textProducer.submit(), transformContext, renderOptions);
             } else if (transformContext.isDefault()) {
                 textConsumer.consume(textProducer.submit());
@@ -278,7 +277,7 @@ public class SimpleTextRuntime implements AutoCloseable {
             return this;
         } finally {
             transformContext = UiTransformContext.ndc();
-            renderOptions = SDFRenderOptions.DEFAULT;
+            renderOptions = RenderOptions.DEFAULT;
         }
     }
 

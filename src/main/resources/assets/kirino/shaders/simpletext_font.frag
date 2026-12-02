@@ -5,6 +5,7 @@ flat in vec4 UVRect;
 flat in uint Color;
 flat in uint Page;
 flat in uint Hint;
+flat in vec2 VanillaShadowUVOffset;
 
 flat in uvec4 ObfParam0;
 flat in uvec4 ObfParam1;
@@ -20,6 +21,7 @@ uniform uint sdfSpread;
 
 uniform int KirinoEngine_UI_textEdgeMode = 0;
 uniform float KirinoEngine_UI_textSmoothingScale = 1.0;
+uniform bool KirinoEngine_UI_textVanillaShadow = true;
 
 out vec4 FragColor;
 
@@ -498,6 +500,13 @@ float directionalShadow(bool enableObfuscated, vec2 atlasUV, vec2 texel, float f
     return max(shadow.x, min(shadow.y, shadow.z));
 }
 
+float vanillaGlyph(bool enableObfuscated, vec2 atlasUV)
+{
+    vec2 localUV = atlasToGlyphLocal(atlasUV);
+    if (any(lessThan(localUV, vec2(0.0))) || any(greaterThan(localUV, vec2(1.0)))) return 0.0;
+    return enableObfuscated ? obfuscatedGlyph(atlasUV) : sampleAtlas(atlasUV);
+}
+
 void main()
 {
     bool enableBold = (Hint & (1u << 25)) != 0u;
@@ -507,11 +516,17 @@ void main()
 
     vec4 color = unpackARGB(Color);
     vec4 outlineColor = enableOutline ? vec4(unpackARGB(decodeTextColor(Hint)).xyz, color.a) : vec4(0.0, 0.0, 0.0, color.a);
-    vec4 shadowColor = vec4(0.0, 0.0, 0.0, color.a * 0.525);
+    vec4 shadowColor = KirinoEngine_UI_textVanillaShadow
+        ? unpackARGB(((Color & 0x00FCFCFCu) >> 2u) | (Color & 0xFF000000u))
+        : vec4(0.0, 0.0, 0.0, color.a * 0.525);
     float boldness = enableBold ? 0.1 : 0.0;
 
     vec2 texel = 1.0 / vec2(textureSize(atlas, 0).xy);
-    float dist = enableObfuscated ? obfuscatedGlyph(UV) : sampleAtlas(UV);
+    float dist = KirinoEngine_UI_textVanillaShadow
+        ? vanillaGlyph(enableObfuscated, UV)
+        : (enableObfuscated
+            ? obfuscatedGlyph(UV)
+            : sampleAtlas(UV));
     float w = max(fwidth(dist), 0.001);
 
     float edge = 0.5;
@@ -524,7 +539,20 @@ void main()
     float outer = enableOutline ? sdfCoverage(dist, outerEdge, w) : fill;
     float stroke = enableOutline ? max(outer - fill, 0.0) : 0.0;
 
-    float shadow = enableShadow ? directionalShadow(enableObfuscated, UV, texel, fillEdge, w) : 0.0;
+    float shadow = 0.0;
+    if (enableShadow)
+    {
+        if (KirinoEngine_UI_textVanillaShadow)
+        {
+            float shadowDist = vanillaGlyph(enableObfuscated, UV - VanillaShadowUVOffset);
+            float shadowWidth = max(fwidth(shadowDist), 0.001);
+            shadow = sdfCoverage(shadowDist, fillEdge, shadowWidth);
+        }
+        else
+        {
+            shadow = directionalShadow(enableObfuscated, UV, texel, fillEdge, w);
+        }
+    }
 
     float fillAlpha = fill * color.a;
     float outlineAlpha = stroke * outlineColor.a;

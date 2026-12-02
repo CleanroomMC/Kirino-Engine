@@ -14,6 +14,7 @@ final class TextCommandArena {
     final SoAArena.FloatColumn height;
 
     final SoAArena.FloatColumn size;
+    final SoAArena.FloatColumn vanillaShadowOffset;
 
     final SoAArena.IntColumn color;
     final SoAArena.IntColumn hint;
@@ -29,6 +30,7 @@ final class TextCommandArena {
         height = arena.floatColumn();
 
         size = arena.floatColumn();
+        vanillaShadowOffset = arena.floatColumn();
 
         color = arena.intColumn();
         hint = arena.intColumn();

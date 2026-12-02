@@ -23,7 +23,7 @@ import com.cleanroommc.kirino.ui.simpletext.sdf.SDFGenerator;
 import com.cleanroommc.kirino.ui.simpletext.sdf.SDFGeneratorBruteForceImpl;
 import com.cleanroommc.kirino.ui.simpletext.sdf.SDFGeneratorPool;
 import com.cleanroommc.kirino.ui.simpletext.sdf.SDFEdgeMode;
-import com.cleanroommc.kirino.ui.simpletext.sdf.SDFRenderOptions;
+import com.cleanroommc.kirino.ui.simpletext.RenderOptions;
 import com.cleanroommc.kirino.ui.transform.UiTransformBinding;
 import com.cleanroommc.kirino.ui.transform.UiTransformContext;
 import com.cleanroommc.kirino.utils.ForkJoinPoolUtils;
@@ -57,7 +57,7 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
      */
     public @Nullable String loggerName;
 
-    private static final int INSTANCE_STRIDE = 48;
+    private static final int INSTANCE_STRIDE = 52;
     private static final int ATLAS_TEXTURE_UNIT_INDEX = 6;
     private static final int ATLAS_TEXTURE_UNIT = GL13.GL_TEXTURE0 + ATLAS_TEXTURE_UNIT_INDEX;
 
@@ -71,7 +71,8 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
                 .push(new Slot(Type.FLOAT, 1).setDivisor(1)) // size 4
                 .push(new Slot(Type.INT, 1).setDivisor(1).setInterpretationType(InterpretationType.TO_INT_KIND)) // color 4
                 .push(new Slot(Type.UNSIGNED_INT, 1).setDivisor(1).setInterpretationType(InterpretationType.TO_INT_KIND)) // page 4
-                .push(new Slot(Type.INT, 1).setDivisor(1).setInterpretationType(InterpretationType.TO_INT_KIND))); // hint 4
+                .push(new Slot(Type.INT, 1).setDivisor(1).setInterpretationType(InterpretationType.TO_INT_KIND)) // hint 4
+                .push(new Slot(Type.FLOAT, 1).setDivisor(1))); // vanilla shadow offset 4
         return layout;
     }
 
@@ -129,6 +130,7 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
 
     private final boolean supportsEdgeMode;
     private final boolean supportsSmoothingScale;
+    private final boolean supportsVanillaShadow;
 
     private final UiTransformBinding transformBinding;
     private UiTransformContext transformContext = UiTransformContext.ndc();
@@ -211,6 +213,7 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
         Preconditions.checkState(program.uniformLocation("atlas") >= 0);
         supportsEdgeMode = program.uniformLocation("KirinoEngine_UI_textEdgeMode") >= 0;
         supportsSmoothingScale = program.uniformLocation("KirinoEngine_UI_textSmoothingScale") >= 0;
+        supportsVanillaShadow = program.uniformLocation("KirinoEngine_UI_textVanillaShadow") >= 0;
 
         program.uniform1i("atlas", ATLAS_TEXTURE_UNIT_INDEX);
         program.uniform1ui("sdfSpread", sdfSpread);
@@ -311,7 +314,7 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
     //</editor-fold>
 
     @Override
-    public void validateRenderOptions(@NonNull SDFRenderOptions options) {
+    public void validateRenderOptions(@NonNull RenderOptions options) {
         Preconditions.checkNotNull(options);
 
         if (!supportsEdgeMode && options.edgeMode() != SDFEdgeMode.SMOOTH) {
@@ -319,6 +322,9 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
         }
         if (!supportsSmoothingScale && options.smoothingScale() != 1.0f && options.edgeMode() != SDFEdgeMode.HARD) {
             throw new UnsupportedOperationException("Shader does not support SDF smoothing options.");
+        }
+        if (!supportsVanillaShadow && options.vanillaShadow()) {
+            throw new UnsupportedOperationException("Shader does not support vanilla text shadows.");
         }
     }
 
@@ -333,7 +339,7 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
     public void consume(
             @NonNull TextCommandList commandList,
             @NonNull UiTransformContext context,
-            @NonNull SDFRenderOptions options) {
+            @NonNull RenderOptions options) {
 
         Preconditions.checkNotNull(commandList);
         Preconditions.checkNotNull(context);
@@ -341,7 +347,7 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
 
         validateRenderOptions(options);
 
-        if (SDFRenderOptions.DEFAULT.equals(options)) {
+        if (RenderOptions.DEFAULT.equals(options)) {
             consume(commandList, context);
         } else {
             validateTransform(context);
@@ -370,12 +376,13 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
 
     @Override
     public void consume(@NonNull TextCommandList commandList) {
-        render(commandList, transformContext, SDFRenderOptions.DEFAULT);
+        render(commandList, transformContext, RenderOptions.DEFAULT);
     }
 
-    private void render(TextCommandList commandList, UiTransformContext context, SDFRenderOptions options) {
+    private void render(TextCommandList commandList, UiTransformContext context, RenderOptions options) {
         Preconditions.checkNotNull(commandList);
         Preconditions.checkState(!closed, "DefaultTextRenderer has already been closed.");
+        validateRenderOptions(options);
 
         if (commandList.size() == 0) {
             return;
@@ -510,7 +517,8 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
                                 .putFloat(commandList.size(i))
                                 .putInt(commandList.color(i))
                                 .putInt(0)
-                                .putInt(hint | (1 << 31));
+                                .putInt(hint | (1 << 31))
+                                .putFloat(commandList.vanillaShadowOffset(i));
                         instanceCount++;
                     } else if (emptyGlyphHistory.contains(glyph)) {
                         // empty glyph
@@ -527,7 +535,8 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
                                 .putFloat(commandList.size(i))
                                 .putInt(commandList.color(i))
                                 .putInt(0)
-                                .putInt(hint | (1 << 30));
+                                .putInt(hint | (1 << 30))
+                                .putFloat(commandList.vanillaShadowOffset(i));
                         instanceCount++;
                     } else if (failedGlyphHistory.contains(glyph)) {
                         // failed glyph
@@ -544,7 +553,8 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
                                 .putFloat(commandList.size(i))
                                 .putInt(commandList.color(i))
                                 .putInt(0)
-                                .putInt(hint | (1 << 30) | (1 << 31));
+                                .putInt(hint | (1 << 30) | (1 << 31))
+                                .putFloat(commandList.vanillaShadowOffset(i));
                         instanceCount++;
                     }
                 } else {
@@ -566,7 +576,8 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
                             .putFloat(commandList.size(i))
                             .putInt(commandList.color(i))
                             .putInt(layer)
-                            .putInt(hint);
+                            .putInt(hint)
+                            .putFloat(commandList.vanillaShadowOffset(i));
 
                     instanceCount++;
                 }
@@ -610,7 +621,7 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
         }
     }
 
-    private void draw(int instanceCount, UiTransformContext context, SDFRenderOptions options) {
+    private void draw(int instanceCount, UiTransformContext context, RenderOptions options) {
         Preconditions.checkArgument(instanceCount > 0);
 
         float resolvedLogicalWidth = context.logicalWidthOr(logicalWidth);
@@ -629,6 +640,7 @@ public class DefaultTextRenderer implements SimpleTextConsumer {
             case HARD -> 1;
         });
         program.uniform1f("KirinoEngine_UI_textSmoothingScale", options.smoothingScale());
+        program.uniform1b("KirinoEngine_UI_textVanillaShadow", options.vanillaShadow());
         program.uniform1ui("tick", (int) (System.nanoTime() / 80_000_000L));
 
         GL13.glActiveTexture(ATLAS_TEXTURE_UNIT);

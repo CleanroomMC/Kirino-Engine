@@ -2,6 +2,7 @@
 
 uniform int KirinoEngine_UI_transformMode;
 uniform mat4 KirinoEngine_UI_postNdcTransform;
+uniform bool KirinoEngine_UI_textVanillaShadow = true;
 
 vec4 kirinoApplyUiTransform(vec4 uiNdc)
 {
@@ -17,6 +18,7 @@ layout(location = 2) in float size;
 layout(location = 3) in int color;
 layout(location = 4) in uint page;
 layout(location = 5) in int hint;
+layout(location = 6) in float vanillaShadowOffset;
 
 uniform vec2 scaledRes;
 uniform sampler2DArray atlas;
@@ -27,6 +29,7 @@ flat out vec4 UVRect;
 flat out uint Color;
 flat out uint Page;
 flat out uint Hint;
+flat out vec2 VanillaShadowUVOffset;
 
 flat out uvec4 ObfParam0; // baseSeed bandRandA0 bandRandA1 bandRandA2
 flat out uvec4 ObfParam1; // bandRandA3 bandRandA4 bandRandB0 bandRandB1
@@ -199,13 +202,20 @@ void main()
 
     bool enableObfuscated = (Hint & (1u << 24)) != 0u;
     bool enableItalic = (Hint & (1u << 26)) != 0u;
+    bool enableVanillaShadow = KirinoEngine_UI_textVanillaShadow && (Hint & (1u << 29)) != 0u;
 
     vec2 corner = corners[gl_VertexID];
+    float italicScope = enableItalic ? 0.22 : 0.0;
+    float shadowOffset = vanillaShadowOffset > 0.0 ? vanillaShadowOffset : 1.0;
+    vec2 shadowLocalOffset = shadowOffset * vec2(1.0 + italicScope, 1.0) / max(rect.zw, vec2(1e-6));
+    if (enableVanillaShadow)
+    {
+        corner *= vec2(1.0) + shadowLocalOffset;
+    }
     vec2 pos = rect.xy + corner * rect.zw;
 
     if (enableItalic)
     {
-        float italicScope = 0.22;
         pos.x += (1.0 - corner.y) * rect.w * italicScope;
     }
 
@@ -224,6 +234,7 @@ void main()
         UVRect = uv;
     }
 
+    VanillaShadowUVOffset = (UVRect.zw - UVRect.xy) * shadowLocalOffset;
     initObfParams(enableObfuscated);
 
     gl_Position = kirinoApplyUiTransform(vec4(res2Ndc(scaledRes, pos), 0.0, 1.0));
