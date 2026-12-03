@@ -36,7 +36,6 @@ import org.lwjgl.util.freetype.FreeType;
 
 import java.io.IOException;
 import java.lang.invoke.MethodHandle;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
@@ -335,14 +334,15 @@ public final class ImmediateClientServices {
 
     @Nullable
     private static Path fetchTextFont() {
-        Path marker = Cache.global()
-                .namespace("kirino")
-                .root()
-                .resolve("fonts/cdn_failed");
+        Cache cache = Cache.global().namespace("kirino");
 
-        if (Files.exists(marker)) {
-            LOGGER.info("Skipping font download due to a previous failure.");
-            return null;
+        try {
+            if (cache.existing("fonts/cdn_failed") != null) {
+                LOGGER.info("Skipping font download due to a previous failure.");
+                return null;
+            }
+        } catch (IOException e) {
+            LOGGER.warn("Failed to read font download failure marker.", e);
         }
 
         LOGGER.info("Preparing the built-in font. The initial download takes longer.");
@@ -357,8 +357,7 @@ public final class ImmediateClientServices {
             LOGGER.warn("Failed to fetch the text runtime font, falling back to the bundled font without CJK glyphs.", e);
 
             try {
-                Files.createDirectories(marker.getParent());
-                Files.createFile(marker);
+                cache.fromString("").put("fonts/cdn_failed");
             } catch (IOException ex) {
                 LOGGER.warn("Failed to create font download failure marker.", ex);
             }
