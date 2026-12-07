@@ -25,6 +25,23 @@ public final class GLResourceManager {
         private ResourceScope() {
         }
 
+        /**
+         * Makes this the calling thread's scope as well, for a context that moves between threads. One thread at a
+         * time may use it.
+         */
+        public void share() {
+            Preconditions.checkState(CURRENT_SCOPE.get() == null, "GL resource scopes cannot be nested.");
+            CURRENT_SCOPE.set(this);
+        }
+
+        /**
+         * Undoes {@link #share()} on the calling thread.
+         */
+        public void unshare() {
+            Preconditions.checkState(CURRENT_SCOPE.get() == this, "Unshare on the thread that shared it.");
+            CURRENT_SCOPE.remove();
+        }
+
         @Override
         public void close() {
             Preconditions.checkState(CURRENT_SCOPE.get() == this,
