@@ -9,9 +9,10 @@ import com.cleanroommc.kirino.ui.simpletext.facade.SimpleTextFontRendererFacade;
 import com.cleanroommc.kirino.ui.simpletext.glyph.GlyphMetrics;
 import com.cleanroommc.kirino.ui.simpletext.glyph.GlyphMetricsStore;
 import com.cleanroommc.kirino.ui.simpletext.text.*;
+import com.cleanroommc.kirino.ui.transform.UiTransformContext;
+import com.cleanroommc.kirino.utils.ResourceLocation;
 import com.google.common.base.Preconditions;
 import com.ibm.icu.text.BreakIterator;
-import net.minecraft.util.ResourceLocation;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -23,7 +24,7 @@ import java.util.function.Function;
 public class SimpleTextRuntime implements AutoCloseable {
 
     //<editor-fold desc="boilerplate">
-    private final ResourceLocation fontRl;
+    private final @Nullable ResourceLocation fontRl;
     private final ST_FontHandle font;
     private final ST_Config config;
     private final ImmediateShaderAccess shaderAccess;
@@ -54,6 +55,8 @@ public class SimpleTextRuntime implements AutoCloseable {
     private final SimpleTextConsumer textConsumer;
     private final SimpleTextProducer textProducer;
     private final SimpleTextProducer dummyTextProducer;
+    private UiTransformContext transformContext = UiTransformContext.ndc();
+    private RenderOptions renderOptions = RenderOptions.DEFAULT;
 
     private final ParagraphLineBreaker paragraphLineBreaker;
 
@@ -69,9 +72,80 @@ public class SimpleTextRuntime implements AutoCloseable {
      * <p>Note: It handles <code>underlineGui</code> and <code>strikethroughGui</code> disposal in {@link #close()},
      * as well as the instances produced by <code>consumerFactory</code> and <code>producerFactory</code>.</p>
      */
-    @SuppressWarnings("deprecation")
+    public SimpleTextRuntime(
+            @NonNull BiFunction<net.minecraft.util.@Nullable ResourceLocation, ST_Config, ST_FontHandle> fontFactory,
+            @NonNull Function<SimpleTextRuntime, SimpleTextConsumer> consumerFactory,
+            @NonNull Function<SimpleTextRuntime, SimpleTextProducer> producerFactory,
+            @NonNull ImmediateShaderAccess shaderAccess,
+            @NonNull SimpleGuiRuntime underlineGui,
+            @NonNull SimpleGuiRuntime strikethroughGui,
+            @NonNull ST_Config config,
+            net.minecraft.util.@Nullable ResourceLocation fontRl) {
+
+        this(config1 -> Preconditions.checkNotNull(fontFactory).apply(fontRl, config1),
+                consumerFactory,
+                producerFactory,
+                shaderAccess,
+                underlineGui,
+                strikethroughGui,
+                config,
+                fontRl == null ? null : new ResourceLocation(fontRl.getNamespace(), fontRl.getPath()));
+    }
+
+    /**
+     * <p>Note: It handles <code>underlineGui</code> and <code>strikethroughGui</code> disposal in {@link #close()},
+     * as well as the instances produced by <code>consumerFactory</code> and <code>producerFactory</code>.</p>
+     */
     public SimpleTextRuntime(
             @NonNull BiFunction<@Nullable ResourceLocation, ST_Config, ST_FontHandle> fontFactory,
+            @NonNull Function<SimpleTextRuntime, SimpleTextConsumer> consumerFactory,
+            @NonNull Function<SimpleTextRuntime, SimpleTextProducer> producerFactory,
+            @NonNull ImmediateShaderAccess shaderAccess,
+            @NonNull SimpleGuiRuntime underlineGui,
+            @NonNull SimpleGuiRuntime strikethroughGui,
+            @NonNull ST_Config config,
+            @Nullable ResourceLocation fontRl) {
+
+        this(config1 -> Preconditions.checkNotNull(fontFactory).apply(fontRl, config1),
+                consumerFactory,
+                producerFactory,
+                shaderAccess,
+                underlineGui,
+                strikethroughGui,
+                config,
+                fontRl);
+    }
+
+    /**
+     * <p>Note: It handles <code>underlineGui</code> and <code>strikethroughGui</code> disposal in {@link #close()},
+     * as well as the instances produced by <code>consumerFactory</code> and <code>producerFactory</code>.</p>
+     */
+    public SimpleTextRuntime(
+            @NonNull Function<ST_Config, ST_FontHandle> fontFactory,
+            @NonNull Function<SimpleTextRuntime, SimpleTextConsumer> consumerFactory,
+            @NonNull Function<SimpleTextRuntime, SimpleTextProducer> producerFactory,
+            @NonNull ImmediateShaderAccess shaderAccess,
+            @NonNull SimpleGuiRuntime underlineGui,
+            @NonNull SimpleGuiRuntime strikethroughGui,
+            @NonNull ST_Config config) {
+
+        this(fontFactory,
+                consumerFactory,
+                producerFactory,
+                shaderAccess,
+                underlineGui,
+                strikethroughGui,
+                config,
+                null);
+    }
+
+    /**
+     * <p>Note: It handles <code>underlineGui</code> and <code>strikethroughGui</code> disposal in {@link #close()},
+     * as well as the instances produced by <code>consumerFactory</code> and <code>producerFactory</code>.</p>
+     */
+    @SuppressWarnings("deprecation")
+    private SimpleTextRuntime(
+            @NonNull Function<ST_Config, ST_FontHandle> fontFactory,
             @NonNull Function<SimpleTextRuntime, SimpleTextConsumer> consumerFactory,
             @NonNull Function<SimpleTextRuntime, SimpleTextProducer> producerFactory,
             @NonNull ImmediateShaderAccess shaderAccess,
@@ -90,7 +164,7 @@ public class SimpleTextRuntime implements AutoCloseable {
 
         this.fontRl = fontRl;
         this.config = config;
-        font = fontFactory.apply(fontRl, config);
+        font = fontFactory.apply(config);
 
         Preconditions.checkState(font.type() == config.target(),
                 "Backend must match. Font backend type=%s but config backend target=%s.",
@@ -136,23 +210,75 @@ public class SimpleTextRuntime implements AutoCloseable {
     }
     //</editor-fold>
 
-    @CanIgnoreReturnValue
-    @NonNull
-    public SimpleTextRuntime begin() {
+    private void validateTransform(UiTransformContext context) {
+        if (!context.isDefault()) {
+            textConsumer.validateTransform(context);
+            underlineGui.validateTransform(context);
+            strikethroughGui.validateTransform(context);
+        }
+    }
+
+    private SimpleTextRuntime beginInternal(UiTransformContext context, RenderOptions options) {
         textProducer.beginBatch();
-        underlineGui.begin();
-        strikethroughGui.begin();
+        if (context.isDefault()) {
+            underlineGui.begin();
+            strikethroughGui.begin();
+        } else {
+            underlineGui.begin(context);
+            strikethroughGui.begin(context);
+        }
+        transformContext = context;
+        renderOptions = options;
         return this;
     }
 
     @CanIgnoreReturnValue
     @NonNull
+    public SimpleTextRuntime begin() {
+        return beginInternal(UiTransformContext.ndc(), RenderOptions.DEFAULT);
+    }
+
+    @CanIgnoreReturnValue
+    @NonNull
+    public SimpleTextRuntime begin(@NonNull UiTransformContext context) {
+        Preconditions.checkNotNull(context);
+
+        validateTransform(context);
+
+        return beginInternal(context, RenderOptions.DEFAULT);
+    }
+
+    @CanIgnoreReturnValue
+    @NonNull
+    public SimpleTextRuntime begin(@NonNull UiTransformContext context, @NonNull RenderOptions options) {
+        Preconditions.checkNotNull(context);
+        Preconditions.checkNotNull(options);
+
+        validateTransform(context);
+        textConsumer.validateRenderOptions(options);
+
+        return beginInternal(context, options);
+    }
+
+    @CanIgnoreReturnValue
+    @NonNull
     public SimpleTextRuntime endDraw() {
-        textProducer.endBatch();
-        underlineGui.endDraw();
-        textConsumer.consume(textProducer.submit());
-        strikethroughGui.endDraw();
-        return this;
+        try {
+            textProducer.endBatch();
+            underlineGui.endDraw();
+            if (!RenderOptions.DEFAULT.equals(renderOptions)) {
+                textConsumer.consume(textProducer.submit(), transformContext, renderOptions);
+            } else if (transformContext.isDefault()) {
+                textConsumer.consume(textProducer.submit());
+            } else {
+                textConsumer.consume(textProducer.submit(), transformContext);
+            }
+            strikethroughGui.endDraw();
+            return this;
+        } finally {
+            transformContext = UiTransformContext.ndc();
+            renderOptions = RenderOptions.DEFAULT;
+        }
     }
 
     //<editor-fold desc="simulate">
@@ -180,7 +306,7 @@ public class SimpleTextRuntime implements AutoCloseable {
     //</editor-fold>
 
     /**
-     * <p>Unit: Minecraft scaled resolution</p>
+     * <p>Unit: logical GUI units</p>
      */
     private static final float LINE_GAP = 1f;
     private float penX = 0;

@@ -36,6 +36,18 @@ public final class TextCommandList {
             int color,
             int hint) {
 
+        push(glyphIndex, x, y, width, height, size, color, hint, 1.0f);
+    }
+
+    public void push(
+            int glyphIndex,
+            float x, float y,
+            float width, float height,
+            float size,
+            int color,
+            int hint,
+            float vanillaShadowOffset) {
+
         int i = arena.alloc();
 
         arena.glyphIndex.set(i, glyphIndex);
@@ -46,6 +58,7 @@ public final class TextCommandList {
         arena.height.set(i, height);
 
         arena.size.set(i, size);
+        arena.vanillaShadowOffset.set(i, vanillaShadowOffset);
 
         arena.color.set(i, color);
         arena.hint.set(i, hint);
@@ -79,6 +92,10 @@ public final class TextCommandList {
         return arena.color.get(i);
     }
 
+    public float vanillaShadowOffset(int i) {
+        return arena.vanillaShadowOffset.get(i);
+    }
+
     public int hint(int i) {
         return arena.hint.get(i);
     }
@@ -95,6 +112,7 @@ public final class TextCommandList {
             copy.arena.width.set(i, this.arena.width.get(i));
             copy.arena.height.set(i, this.arena.height.get(i));
             copy.arena.size.set(i, this.arena.size.get(i));
+            copy.arena.vanillaShadowOffset.set(i, this.arena.vanillaShadowOffset.get(i));
             copy.arena.color.set(i, this.arena.color.get(i));
             copy.arena.hint.set(i, this.arena.hint.get(i));
         }

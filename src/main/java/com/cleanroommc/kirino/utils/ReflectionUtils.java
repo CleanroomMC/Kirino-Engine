@@ -60,6 +60,9 @@ public final class ReflectionUtils {
     // consider using ImagineBreaker if this lookup isn't privileged enough
     private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
 
+    /**
+     * Only needed when looking up an obfuscated member name to prevent unnecessary class loading.
+     */
     private static final class Obfuscation {
         private static final boolean DEOBFUSCATED = FMLLaunchHandler.isDeobfuscatedEnvironment();
     }

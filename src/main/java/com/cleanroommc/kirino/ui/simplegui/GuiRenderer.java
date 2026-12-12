@@ -8,10 +8,12 @@ import com.cleanroommc.kirino.gl.buffer.view.SSBOView;
 import com.cleanroommc.kirino.gl.shader.Shader;
 import com.cleanroommc.kirino.gl.shader.ShaderProgram;
 import com.cleanroommc.kirino.gl.vao.VAO;
+import com.cleanroommc.kirino.ui.transform.UiTransformBinding;
+import com.cleanroommc.kirino.ui.transform.UiTransformContext;
+import com.cleanroommc.kirino.utils.ResourceLocation;
 import com.google.common.base.Preconditions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.util.ResourceLocation;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryUtil;
@@ -31,9 +33,11 @@ public class GuiRenderer implements AutoCloseable {
     private final Shader frag;
     private final ShaderProgram program;
     private final VAO dummyVao;
+    private final UiTransformBinding transformBinding;
+    private UiTransformContext transformContext = UiTransformContext.ndc();
 
-    private final float viewportWidth;
-    private final float viewportHeight;
+    private final float logicalWidth;
+    private final float logicalHeight;
 
     // stride=8
     // vec2 pos
@@ -82,17 +86,23 @@ public class GuiRenderer implements AutoCloseable {
     private ByteBuffer idbWorkspace = null;
     private final IDBView idb;
 
+    /**
+     * @param logicalWidth Logical GUI width. Both dimensions must be finite and positive,
+     *                     or both zero to use Minecraft's scaled resolution at draw time
+     * @param logicalHeight Logical GUI height. Both dimensions must be finite and positive,
+     *                      or both zero to use Minecraft's scaled resolution at draw time
+     */
     GuiRenderer(
             ImmediateShaderAccess shaderAccess,
             VAO dummyVao, TransientArena arena,
-            float viewportWidth,
-            float viewportHeight) {
+            float logicalWidth,
+            float logicalHeight) {
 
-        Preconditions.checkArgument((viewportWidth == 0 && viewportHeight == 0)
-                || (Float.isFinite(viewportWidth) && viewportWidth > 0 && Float.isFinite(viewportHeight) && viewportHeight > 0));
+        Preconditions.checkArgument((logicalWidth == 0 && logicalHeight == 0)
+                || (Float.isFinite(logicalWidth) && logicalWidth > 0 && Float.isFinite(logicalHeight) && logicalHeight > 0));
 
-        this.viewportWidth = viewportWidth;
-        this.viewportHeight = viewportHeight;
+        this.logicalWidth = logicalWidth;
+        this.logicalHeight = logicalHeight;
         this.dummyVao = dummyVao;
         this.arena = arena;
 
@@ -105,7 +115,8 @@ public class GuiRenderer implements AutoCloseable {
         vert = shaderAccess.makeShader(new ResourceLocation("kirino:shaders/simplegui_renderer.vert"));
         frag = shaderAccess.makeShader(new ResourceLocation("kirino:shaders/simplegui_renderer.frag"));
         shaderAccess.submitToGL(vert, frag);
-        program = shaderAccess.makeProgram(vert, frag);
+        program = shaderAccess.makeProgram(true, vert, frag);
+        transformBinding = new UiTransformBinding(program.getProgramID());
     }
 
     /**
@@ -490,6 +501,27 @@ public class GuiRenderer implements AutoCloseable {
         return payloadPos;
     }
 
+    public void validateTransform(@NonNull UiTransformContext context) {
+        Preconditions.checkNotNull(context);
+
+        transformBinding.validate(context);
+    }
+
+    public void render(@NonNull GuiCommandStream stream, @NonNull UiTransformContext context) {
+        Preconditions.checkNotNull(stream);
+        Preconditions.checkNotNull(context);
+
+        validateTransform(context);
+
+        UiTransformContext previous = transformContext;
+        transformContext = context;
+        try {
+            render(stream);
+        } finally {
+            transformContext = previous;
+        }
+    }
+
     public void render(@NonNull GuiCommandStream stream) {
         Preconditions.checkNotNull(stream);
 
@@ -602,26 +634,24 @@ public class GuiRenderer implements AutoCloseable {
         arenaSsbo.alloc(arena.view().remaining(), BufferUploadHint.STREAM_DRAW);
         arenaSsbo.uploadBySubData(0, arena.view());
 
-        GL30.glBindBufferBase(drawInfo.target(), 0, drawInfo.bufferID);
-        GL30.glBindBufferBase(rectPayload.target(), 1, rectPayload.bufferID);
-        GL30.glBindBufferBase(linesPayload.target(), 2, linesPayload.bufferID);
-        GL30.glBindBufferBase(arenaSsbo.target(), 4, arenaSsbo.bufferID);
+        program.bindStorageBase("DrawInfos", drawInfo.bufferID);
+        program.bindStorageBase("RectPayloads", rectPayload.bufferID);
+        program.bindStorageBase("LinesPayloads", linesPayload.bufferID);
+        program.bindStorageBase("ArenaVerts", arenaSsbo.bufferID);
 
         program.use();
 
-        int scaledResLoc = GL20.glGetUniformLocation(program.getProgramID(), "scaledRes");
-        int useDepthLoc = GL20.glGetUniformLocation(program.getProgramID(), "useDepth");
-
-        float screenWidth = viewportWidth;
-        float screenHeight = viewportHeight;
-        if (screenWidth == 0) {
+        float resolvedLogicalWidth = transformContext.logicalWidthOr(logicalWidth);
+        float resolvedLogicalHeight = transformContext.logicalHeightOr(logicalHeight);
+        if (resolvedLogicalWidth == 0) {
             ScaledResolution resolution = new ScaledResolution(Minecraft.getMinecraft());
-            screenWidth = (float) resolution.getScaledWidth_double();
-            screenHeight = (float) resolution.getScaledHeight_double();
+            resolvedLogicalWidth = (float) resolution.getScaledWidth_double();
+            resolvedLogicalHeight = (float) resolution.getScaledHeight_double();
         }
 
-        GL20.glUniform2f(scaledResLoc, screenWidth, screenHeight);
-        GL20.glUniform1i(useDepthLoc, 0);
+        program.uniform2f("scaledRes", resolvedLogicalWidth, resolvedLogicalHeight);
+        program.uniform1b("useDepth", false);
+        transformBinding.bind(transformContext, resolvedLogicalWidth, resolvedLogicalHeight, true);
 
         idb.bind();
         dummyVao.bind();
