@@ -836,8 +836,8 @@ final class EntityManager implements com.cleanroommc.kirino.ecs.api.EntityManage
 
         @Override
         public <T extends CleanComponent> T getComponent(Class<T> component) {
-            if (component == null) {
-                throw new IllegalArgumentException("The entity create context is no longer active.");
+            if (components == null) {
+                throw new IllegalStateException("The entity create context is no longer active.");
             }
             Preconditions.checkNotNull(component);
 

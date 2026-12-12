@@ -71,6 +71,7 @@ class DirectStorageTest {
         pool.setComponent(1001, registry.newComponent("all", special));
         assertArrayEquals(special, registry.flattenComponent(pool.getComponent(1001, All.class)));
         assertThrows(IllegalStateException.class, () -> pool.getArray(All.class, "i").getFloat(0));
+        assertThrows(IllegalStateException.class, () -> pool.getArray(All.class, "i").setFloat(0, 1f));
     }
 
     @Test

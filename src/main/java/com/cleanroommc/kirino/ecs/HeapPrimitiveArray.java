@@ -228,8 +228,8 @@ final class HeapPrimitiveArray implements PrimitiveArray {
     }
 
     private void checkType(PrimitiveArrayType type) {
-        if(this.type != type) {
-            throw new IllegalArgumentException("Wrong primitive column type.");
+        if (this.type != type) {
+            throw new IllegalStateException("Wrong primitive column type.");
         }
     }
 }

@@ -218,7 +218,7 @@ final class RuntimeLifecycle {
 
         void leave(Lease previous) {
             if (previous == null) {
-                CURRENT.remove();
+                CURRENT.set(null);
             } else {
                 List<Lease> ancestors = ANCESTORS.get();
                 ancestors.removeLast();
