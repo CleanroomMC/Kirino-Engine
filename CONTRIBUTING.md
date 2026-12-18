@@ -30,12 +30,6 @@ Kirino Engine is a domain specific engine designed for Minecraft.
   git switch -C main --track origin/main
   ```
 
-**~~Extra Steps For Now~~** (IGNORE for now)
-- Clone [KSMLC](https://github.com/CleanroomMC/KSML-Compiler) (branch: `main`) locally
-- Add shadow jar publishing logic to its buildscript
-- Build locally and `publishToMavenLocal`
-- Add `implementation("com.cleanroommc.ksmlc:ksml-compiler:1.0-SNAPSHOT")` to `dependencies` of `projects/cleanroom/build.gradle`
-
 **Submodule Tips**
 - If your submodule setup is somehow broken OR you have already initialized a submodule but want to switch to another fork
 - _Complete the following steps under your Cleanroom directory_
