@@ -2,7 +2,7 @@ package com.cleanroommc.kirino.ecs.api.component.scan.event;
 
 import com.cleanroommc.anone.reveal.ReflectiveAccess;
 import com.google.common.base.Preconditions;
-import net.minecraftforge.fml.common.eventhandler.Event;
+import com.cleanroommc.cleanroom.event.Event;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Collects packages to search for ECS struct declarations during runtime creation.
  */
-public final class StructScanningEvent extends Event {
+public final class StructScanningEvent implements Event {
 
     /**
      * Package names consumed by the scanner after event dispatch.

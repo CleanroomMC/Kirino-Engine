@@ -24,7 +24,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraftforge.fml.common.eventhandler.EventBus;
+import com.cleanroommc.cleanroom.event.EventScope;
 import org.apache.logging.log4j.Logger;
 import org.joml.Vector4i;
 import org.jspecify.annotations.NonNull;
@@ -41,7 +41,7 @@ public class GraphicsWorldViewImpl implements GraphicsWorldView {
     private final CleanECSRuntime ecs;
     private final RenderStructure render;
     private final RenderExtensions extensions;
-    private final EventBus eventBus;
+    private final EventScope eventBus;
     private final Logger logger;
     private final ResourceStorage storage;
     private final BuiltinShaderBundle builtinShaderBundle;
@@ -55,7 +55,7 @@ public class GraphicsWorldViewImpl implements GraphicsWorldView {
             @NonNull CleanECSRuntime ecs,
             @NonNull RenderStructure render,
             @NonNull RenderExtensions extensions,
-            @NonNull EventBus eventBus,
+            @NonNull EventScope eventBus,
             @NonNull Logger logger,
             @NonNull ResourceStorage storage,
             @NonNull BuiltinShaderBundle builtinShaderBundle,
@@ -118,7 +118,7 @@ public class GraphicsWorldViewImpl implements GraphicsWorldView {
 
     @NonNull
     @Override
-    public EventBus bus() {
+    public EventScope bus() {
         return eventBus;
     }
 

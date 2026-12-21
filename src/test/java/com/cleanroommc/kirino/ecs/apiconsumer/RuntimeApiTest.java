@@ -1,5 +1,7 @@
 package com.cleanroommc.kirino.ecs.apiconsumer;
 
+import com.cleanroommc.cleanroom.event.EventScope;
+import com.cleanroommc.cleanroom.event.Events;
 import com.cleanroommc.common.CleanroomEnvironment;
 import com.cleanroommc.kirino.config.KirinoConfig;
 import com.cleanroommc.kirino.ecs.api.CleanECSRuntime;
@@ -18,9 +20,6 @@ import com.cleanroommc.kirino.ecs.api.world.CleanWorld;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import net.minecraft.launchwrapper.Launch;
-import net.minecraftforge.fml.common.eventhandler.Event;
-import net.minecraftforge.fml.common.eventhandler.EventBus;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.FMLInjectionData;
 import net.minecraftforge.fml.relauncher.Side;
 import org.apache.logging.log4j.LogManager;
@@ -43,7 +42,7 @@ public class RuntimeApiTest {
         return runtimeWithRegistration(home, new Registration(extraJobs));
     }
 
-    public static CleanECSRuntime runtimeWithRegistration(Path home, Object registration) throws Exception {
+    public static CleanECSRuntime runtimeWithRegistration(Path home, Registration registration) throws Exception {
         CleanroomEnvironment.setSide(Side.CLIENT);
         var homeField = Preconditions.checkNotNull(ReflectionUtils.getField(FMLInjectionData.class, "minecraftHome", File.class));
         File previousHome = (File) homeField.get();
@@ -57,12 +56,13 @@ public class RuntimeApiTest {
             Launch.minecraftHome = previousLaunch;
         }
 
-        EventBus events = new EventBus();
-        events.register(registration);
+        EventScope events = Events.scope();
+        events.on(ComponentScanningEvent.class).listen(registration::components);
+        events.on(JobRegistrationEvent.class).listen(registration::jobs);
         try {
             return CleanECSRuntime.create(events, LogManager.getLogger(RuntimeApiTest.class));
         } finally {
-            events.unregister(registration);
+            events.close();
         }
     }
 
@@ -85,15 +85,14 @@ public class RuntimeApiTest {
             this.extraJobs = extraJobs;
         }
 
-        @SubscribeEvent
-        public void registration(Event event) {
-            if (event instanceof ComponentScanningEvent components) {
-                components.register(RuntimeApiTest.class.getPackageName());
-            } else if (event instanceof JobRegistrationEvent jobs) {
-                jobs.register(IncrementJob.class);
-                for (Class<? extends ParallelJob> job : extraJobs) {
-                    jobs.register(job);
-                }
+        void components(ComponentScanningEvent event) {
+            event.register(RuntimeApiTest.class.getPackageName());
+        }
+
+        void jobs(JobRegistrationEvent event) {
+            event.register(IncrementJob.class);
+            for (Class<? extends ParallelJob> job : extraJobs) {
+                event.register(job);
             }
         }
     }

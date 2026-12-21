@@ -17,14 +17,14 @@ import net.minecraftforge.fml.common.InjectedModContainer;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.ModContainer;
 import net.minecraftforge.fml.common.asm.FMLSanityChecker;
-import net.minecraftforge.fml.common.eventhandler.EventBus;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import com.cleanroommc.cleanroom.event.EventScope;
+import com.cleanroommc.cleanroom.event.EventSubscription;
+import com.cleanroommc.cleanroom.event.Events;
 import org.apache.commons.lang3.time.StopWatch;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -34,14 +34,14 @@ public final class KirinoCommonCore {
     }
 
     public static final Logger LOGGER;
-    public static final EventBus KIRINO_EVENT_BUS;
+    public static final EventScope KIRINO_EVENTS;
     private static CleanECSRuntime ECS_RUNTIME;
     public static KirinoEngine KIRINO_ENGINE;
 
     //<editor-fold desc="static init">
     static {
         LOGGER = LogManager.getLogger("Kirino Core");
-        KIRINO_EVENT_BUS = new EventBus();
+        KIRINO_EVENTS = Events.scope();
     }
     //</editor-fold>
 
@@ -60,20 +60,11 @@ public final class KirinoCommonCore {
 
         //<editor-fold desc="event listeners">
         // register default event listeners
-        try {
-            Method registerMethod = KIRINO_EVENT_BUS.getClass().getDeclaredMethod("register", Class.class, Object.class, Method.class, ModContainer.class);
-            registerMethod.setAccessible(true);
-
-            Method onShaderRegister = KirinoCommonCore.class.getDeclaredMethod("onShaderRegister", ShaderRegistrationEvent.class);
-            registerMethod.invoke(KIRINO_EVENT_BUS, ShaderRegistrationEvent.class, KirinoCommonCore.class, onShaderRegister, Loader.instance().getMinecraftModContainer());
-            LOGGER.info("Registered the default ShaderRegistrationEvent listener.");
-
-            Method onPostProcessingRegister = KirinoCommonCore.class.getDeclaredMethod("onPostProcessingRegister", PostProcessingRegistrationEvent.class);
-            registerMethod.invoke(KIRINO_EVENT_BUS, PostProcessingRegistrationEvent.class, KirinoCommonCore.class, onPostProcessingRegister, Loader.instance().getMinecraftModContainer());
-            LOGGER.info("Registered the default PostProcessingRegistrationEvent listener.");
-        } catch (Throwable throwable) {
-            throw new RuntimeException("Failed to register default event listeners.", throwable);
-        }
+        EventSubscription.Group minecraft = EventSubscription.Group.defaultGroup(Loader.instance().getMinecraftModContainer());
+        KIRINO_EVENTS.on(ShaderRegistrationEvent.class).in(minecraft).listen(KirinoCommonCore::onShaderRegister);
+        LOGGER.info("Registered the default ShaderRegistrationEvent listener.");
+        KIRINO_EVENTS.on(PostProcessingRegistrationEvent.class).in(minecraft).listen(KirinoCommonCore::onPostProcessingRegister);
+        LOGGER.info("Registered the default PostProcessingRegistrationEvent listener.");
         //</editor-fold>
 
         //<editor-fold desc="ecs runtime">
@@ -81,7 +72,7 @@ public final class KirinoCommonCore {
         StopWatch stopWatch = StopWatch.createStarted();
 
         try {
-            ECS_RUNTIME = CleanECSRuntime.create(KIRINO_EVENT_BUS, LOGGER);
+            ECS_RUNTIME = CleanECSRuntime.create(KIRINO_EVENTS, LOGGER);
         } catch (Throwable throwable) {
             throw new RuntimeException("ECS Runtime failed to initialize.", throwable);
         }
@@ -96,7 +87,7 @@ public final class KirinoCommonCore {
 
         try {
             Constructor<KirinoEngine> ctor = KirinoEngine.class.getDeclaredConstructor(
-                    EventBus.class,
+                    EventScope.class,
                     Logger.class,
                     CleanECSRuntime.class,
                     EngineInitParams.class);
@@ -111,7 +102,7 @@ public final class KirinoCommonCore {
                     KirinoConfig.NEEDS_RESTART.enableShaderDebug,
                     KirinoConfig.NEEDS_RESTART.postProcessingSchedule);
 
-            KIRINO_ENGINE = ctor.newInstance(KIRINO_EVENT_BUS, LOGGER, ECS_RUNTIME, params);
+            KIRINO_ENGINE = ctor.newInstance(KIRINO_EVENTS, LOGGER, ECS_RUNTIME, params);
         } catch (Throwable throwable) {
             throw new RuntimeException("Kirino Engine failed to initialize.", throwable);
         }
@@ -129,7 +120,6 @@ public final class KirinoCommonCore {
         LOGGER.info("---------- Kirino Common Post-Initialization ----------");
     }
 
-    @SubscribeEvent
     public static void onShaderRegister(ShaderRegistrationEvent event) {
         event.register(new ResourceLocation("kirino:shaders/test.vert"));
         event.register(new ResourceLocation("kirino:shaders/gizmos.vert"));
@@ -143,7 +133,6 @@ public final class KirinoCommonCore {
         event.register(new ResourceLocation("kirino:shaders/opaque_terrain.frag"));
     }
 
-    @SubscribeEvent
     public static void onPostProcessingRegister(PostProcessingRegistrationEvent event) {
         event.register(
                 "Blit Pass",

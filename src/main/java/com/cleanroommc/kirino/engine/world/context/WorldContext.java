@@ -6,7 +6,7 @@ import com.cleanroommc.kirino.engine.FramePhaseTiming;
 import com.cleanroommc.kirino.engine.render.core.RenderExtensions;
 import com.cleanroommc.kirino.engine.render.core.RenderStructure;
 import com.cleanroommc.kirino.engine.world.type.WorldKind;
-import net.minecraftforge.fml.common.eventhandler.EventBus;
+import com.cleanroommc.cleanroom.event.EventScope;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.NonNull;
 
@@ -17,7 +17,7 @@ public interface WorldContext<W extends WorldKind> {
     @NonNull RenderStructure rs();
     @NonNull RenderExtensions ext();
     @NonNull Logger logger();
-    @NonNull EventBus bus();
+    @NonNull EventScope bus();
 
     /**
      * <p>Note: <b>must never be called manually by clients!</b></p>

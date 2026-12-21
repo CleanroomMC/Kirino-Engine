@@ -3,7 +3,7 @@ package com.cleanroommc.kirino.ecs.api.job.event;
 import com.cleanroommc.anone.reveal.ReflectiveAccess;
 import com.cleanroommc.kirino.ecs.api.job.ParallelJob;
 import com.google.common.base.Preconditions;
-import net.minecraftforge.fml.common.eventhandler.Event;
+import com.cleanroommc.cleanroom.event.Event;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * Collects parallel job classes during runtime bootstrap after component schemas are prepared.
  */
-public class JobRegistrationEvent extends Event {
+public class JobRegistrationEvent implements Event {
 
     /**
      * Job classes validated by the runtime after event dispatch.

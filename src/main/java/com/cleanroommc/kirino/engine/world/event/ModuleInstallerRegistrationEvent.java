@@ -5,13 +5,13 @@ import com.cleanroommc.kirino.engine.world.type.Graphics;
 import com.cleanroommc.kirino.engine.world.type.Headless;
 import com.cleanroommc.kirino.engine.world.type.WorldKind;
 import com.google.common.base.Preconditions;
-import net.minecraftforge.fml.common.eventhandler.Event;
+import com.cleanroommc.cleanroom.event.Event;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class ModuleInstallerRegistrationEvent extends Event {
+public class ModuleInstallerRegistrationEvent implements Event {
     private final List<ModuleInstaller<Headless>> headlessInstallers = new ArrayList<>();
     private final List<ModuleInstaller<Graphics>> graphicsInstallers = new ArrayList<>();
 

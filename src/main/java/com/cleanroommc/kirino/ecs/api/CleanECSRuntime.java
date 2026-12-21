@@ -10,7 +10,7 @@ import com.cleanroommc.kirino.ecs.api.job.ParallelJob;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import com.google.common.base.Throwables;
-import net.minecraftforge.fml.common.eventhandler.EventBus;
+import com.cleanroommc.cleanroom.event.EventScope;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -71,14 +71,14 @@ public final class CleanECSRuntime implements AutoCloseable {
     /**
      * Creates a runtime and discovers its component, struct, and job definitions.
      *
-     * @param eventBus Forge event bus used to request registrations
+     * @param eventBus Event scope used to request registrations
      * @param logger Logger used during bootstrap
      * @return A running runtime
      * @throws NullPointerException If either argument is null
      * @throws RuntimeException If bootstrap fails
      */
     @NonNull
-    public static CleanECSRuntime create(@NonNull EventBus eventBus, @NonNull Logger logger) {
+    public static CleanECSRuntime create(@NonNull EventScope eventBus, @NonNull Logger logger) {
         return MethodHolder.create(Preconditions.checkNotNull(eventBus), Preconditions.checkNotNull(logger));
     }
 
@@ -181,7 +181,7 @@ public final class CleanECSRuntime implements AutoCloseable {
                 Class<?> bootstrap = Class.forName("com.cleanroommc.kirino.ecs.RuntimeBootstrap");
                 DELEGATE = new Delegate(
                         Preconditions.checkNotNull(
-                                ReflectionUtils.getMethod(bootstrap, "create", CleanECSRuntime.class, EventBus.class, Logger.class)),
+                                ReflectionUtils.getMethod(bootstrap, "create", CleanECSRuntime.class, EventScope.class, Logger.class)),
                         Preconditions.checkNotNull(
                                 ReflectionUtils.getMethod(bootstrap, "state", State.class, EntityManager.class)),
                         Preconditions.checkNotNull(
@@ -196,7 +196,7 @@ public final class CleanECSRuntime implements AutoCloseable {
             }
         }
 
-        private static CleanECSRuntime create(EventBus events, Logger logger) {
+        private static CleanECSRuntime create(EventScope events, Logger logger) {
             try {
                 return (CleanECSRuntime) DELEGATE.create.invokeExact(events, logger);
             } catch (Throwable failure) {

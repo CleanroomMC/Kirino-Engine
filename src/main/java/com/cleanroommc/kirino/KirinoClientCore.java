@@ -1,5 +1,6 @@
 package com.cleanroommc.kirino;
 
+import com.cleanroommc.cleanroom.event.EventSubscription;
 import com.cleanroommc.kirino.config.KirinoConfig;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
@@ -39,8 +40,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.fml.common.Loader;
-import net.minecraftforge.fml.common.ModContainer;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import org.apache.commons.lang3.time.StopWatch;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL32;
@@ -50,7 +49,6 @@ import org.lwjgl.util.glu.Project;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 import java.util.concurrent.TimeUnit;
 
 import static com.cleanroommc.kirino.KirinoCommonCore.*;
@@ -472,28 +470,15 @@ public final class KirinoClientCore {
 
         //<editor-fold desc="client-side event listeners">
         // register client-side default event listeners
-        try {
-            Method registerMethod = KIRINO_EVENT_BUS.getClass().getDeclaredMethod("register", Class.class, Object.class, Method.class, ModContainer.class);
-            registerMethod.setAccessible(true);
-
-            Method onStructScan = KirinoClientCore.class.getDeclaredMethod("onStructScan", StructScanningEvent.class);
-            registerMethod.invoke(KIRINO_EVENT_BUS, StructScanningEvent.class, KirinoClientCore.class, onStructScan, Loader.instance().getMinecraftModContainer());
-            LOGGER.info("Registered the client-side default StructScanningEvent listener.");
-
-            Method onComponentScan = KirinoClientCore.class.getDeclaredMethod("onComponentScan", ComponentScanningEvent.class);
-            registerMethod.invoke(KIRINO_EVENT_BUS, ComponentScanningEvent.class, KirinoClientCore.class, onComponentScan, Loader.instance().getMinecraftModContainer());
-            LOGGER.info("Registered the client-side default ComponentScanningEvent listener.");
-
-            Method onJobRegister = KirinoClientCore.class.getDeclaredMethod("onJobRegister", JobRegistrationEvent.class);
-            registerMethod.invoke(KIRINO_EVENT_BUS, JobRegistrationEvent.class, KirinoClientCore.class, onJobRegister, Loader.instance().getMinecraftModContainer());
-            LOGGER.info("Registered the client-side default JobRegistrationEvent listener.");
-
-            Method onDebugHudRegister = KirinoClientCore.class.getDeclaredMethod("onDebugHudRegister", DebugHUDRegistrationEvent.class);
-            registerMethod.invoke(KIRINO_EVENT_BUS, DebugHUDRegistrationEvent.class, KirinoClientCore.class, onDebugHudRegister, Loader.instance().getMinecraftModContainer());
-            LOGGER.info("Registered the client-side default DebugHUDRegistrationEvent listener.");
-        } catch (Throwable throwable) {
-            throw new RuntimeException("Failed to register client-side default event listeners.", throwable);
-        }
+        EventSubscription.Group minecraft = EventSubscription.Group.defaultGroup(Loader.instance().getMinecraftModContainer());
+        KIRINO_EVENTS.on(StructScanningEvent.class).in(minecraft).listen(KirinoClientCore::onStructScan);
+        LOGGER.info("Registered the client-side default StructScanningEvent listener.");
+        KIRINO_EVENTS.on(ComponentScanningEvent.class).in(minecraft).listen(KirinoClientCore::onComponentScan);
+        LOGGER.info("Registered the client-side default ComponentScanningEvent listener.");
+        KIRINO_EVENTS.on(JobRegistrationEvent.class).in(minecraft).listen(KirinoClientCore::onJobRegister);
+        LOGGER.info("Registered the client-side default JobRegistrationEvent listener.");
+        KIRINO_EVENTS.on(DebugHUDRegistrationEvent.class).in(minecraft).listen(KirinoClientCore::onDebugHudRegister);
+        LOGGER.info("Registered the client-side default DebugHUDRegistrationEvent listener.");
         //</editor-fold>
 
         KirinoCommonCore.init();
@@ -548,17 +533,14 @@ public final class KirinoClientCore {
         //</editor-fold>
     }
 
-    @SubscribeEvent
     public static void onStructScan(StructScanningEvent event) {
         event.register("com.cleanroommc.kirino.engine.render.usage.ecs.struct");
     }
 
-    @SubscribeEvent
     public static void onComponentScan(ComponentScanningEvent event) {
         event.register("com.cleanroommc.kirino.engine.render.usage.ecs.component");
     }
 
-    @SubscribeEvent
     public static void onJobRegister(JobRegistrationEvent event) {
         event.register(ChunkMeshletGenJob.class);
         event.register(ChunkPrioritizationJob.class);
@@ -567,7 +549,6 @@ public final class KirinoClientCore {
         event.register(MeshletBufferWriteJob.class);
     }
 
-    @SubscribeEvent
     public static void onDebugHudRegister(DebugHUDRegistrationEvent event) {
         event.register(new FpsHUD());
         event.register(new CommonStatsHUD());

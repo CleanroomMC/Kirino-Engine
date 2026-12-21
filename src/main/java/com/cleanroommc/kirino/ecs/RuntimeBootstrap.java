@@ -11,7 +11,7 @@ import com.cleanroommc.kirino.ecs.api.job.event.JobRegistrationEvent;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import com.google.common.base.Throwables;
-import net.minecraftforge.fml.common.eventhandler.EventBus;
+import com.cleanroommc.cleanroom.event.EventScope;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
@@ -49,7 +49,7 @@ final class RuntimeBootstrap {
     private final JobScheduler jobScheduler;
 
     @SuppressWarnings("LoggingSimilarMessage")
-    private RuntimeBootstrap(EventBus eventBus, Logger logger) {
+    private RuntimeBootstrap(EventScope eventBus, Logger logger) {
         structRegistry = new StructRegistry();
         fieldRegistry = new FieldRegistry(structRegistry);
 
@@ -178,12 +178,12 @@ final class RuntimeBootstrap {
     /**
      * Creates the public runtime after all registration stages succeed.
      *
-     * @param eventBus Event bus for the synchronous registration requests
+     * @param eventBus Event scope for the synchronous registration requests
      * @param logger Bootstrap diagnostics
      * @return The published runtime with prepared definitions
      */
     @ReflectiveInvocation
-    static CleanECSRuntime create(EventBus eventBus, Logger logger) {
+    static CleanECSRuntime create(EventScope eventBus, Logger logger) {
         RuntimeBootstrap bootstrap = new RuntimeBootstrap(eventBus, logger);
         return MethodHolder.newRuntime(bootstrap.entityManager, bootstrap.jobScheduler);
     }

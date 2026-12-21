@@ -11,7 +11,7 @@ import com.cleanroommc.kirino.engine.world.context.WorldContext;
 import com.cleanroommc.kirino.engine.world.type.Headless;
 import com.google.common.base.Preconditions;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import net.minecraftforge.fml.common.eventhandler.EventBus;
+import com.cleanroommc.cleanroom.event.EventScope;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.NonNull;
 
@@ -25,7 +25,7 @@ public class AnalyticalWorldViewImpl implements AnalyticalWorldView {
     private final CleanECSRuntime ecs;
     private final RenderStructure render;
     private final RenderExtensions extensions;
-    private final EventBus eventBus;
+    private final EventScope eventBus;
     private final Logger logger;
     private final ShaderIntrospection shaderIntrospection;
 
@@ -37,7 +37,7 @@ public class AnalyticalWorldViewImpl implements AnalyticalWorldView {
             @NonNull CleanECSRuntime ecs,
             @NonNull RenderStructure render,
             @NonNull RenderExtensions extensions,
-            @NonNull EventBus eventBus,
+            @NonNull EventScope eventBus,
             @NonNull Logger logger,
             @NonNull ShaderIntrospection shaderIntrospection) {
 
@@ -82,7 +82,7 @@ public class AnalyticalWorldViewImpl implements AnalyticalWorldView {
 
     @NonNull
     @Override
-    public EventBus bus() {
+    public EventScope bus() {
         return eventBus;
     }
 

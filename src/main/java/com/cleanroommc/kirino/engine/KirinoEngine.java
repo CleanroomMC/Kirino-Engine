@@ -21,7 +21,7 @@ import com.cleanroommc.kirino.engine.process.analysis.view.AnalyticalWorldViewIm
 import com.cleanroommc.kirino.gl.shader.DefaultShaderAnalyzer;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
-import net.minecraftforge.fml.common.eventhandler.EventBus;
+import com.cleanroommc.cleanroom.event.EventScope;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -85,7 +85,7 @@ public class KirinoEngine {
     @SuppressWarnings("unchecked")
     @ReflectiveInvocation
     private KirinoEngine(
-            @NonNull EventBus eventBus,
+            @NonNull EventScope eventBus,
             @NonNull Logger logger,
             @NonNull CleanECSRuntime ecsRuntime,
             @NonNull EngineInitParams params) {

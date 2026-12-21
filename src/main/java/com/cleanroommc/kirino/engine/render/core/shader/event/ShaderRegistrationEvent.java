@@ -3,14 +3,14 @@ package com.cleanroommc.kirino.engine.render.core.shader.event;
 import com.cleanroommc.kirino.engine.render.core.shader.compile.ShaderCompileOptions;
 import com.google.common.base.Preconditions;
 import com.cleanroommc.kirino.utils.ResourceLocation;
-import net.minecraftforge.fml.common.eventhandler.Event;
+import com.cleanroommc.cleanroom.event.Event;
 import org.jspecify.annotations.NonNull;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-public class ShaderRegistrationEvent extends Event {
+public class ShaderRegistrationEvent implements Event {
 
     private final Map<ResourceLocation, Optional<ShaderCompileOptions>> rawShaders = new HashMap<>();
 
