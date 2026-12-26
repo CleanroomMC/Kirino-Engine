@@ -72,18 +72,18 @@ Expect ~90% of Minecraft rendering scenarios to be covered with the current GL a
 
 **Goal**: Make ECS independently usable
 
-**Status**: Core implementation established; polishing pending
+**Status**: Applications can call `CleanECSRuntime.create(eventBus, logger)` without starting `KirinoEngine`.
 
 ## 3.1. Runtime Ownership
 
-`CleanECSRuntime` construction depends on the Kirino bootstrap. 
-This complicates independent ECS worlds and lifecycles.
-
-Planned work:
 - [ ] Separate ECS definitions and registration
-- [ ] Support independently constructed ECS instances, supporting multiple ECS instances
+  - `RuntimeBootstrap` still registers schemas and jobs through Forge events during `create()`, while `newSession()` reuses those definitions.
+- [x] Support multiple independently constructed ECS instances
+  - Sessions can outlive their parent and handle `quiesce()`, `reset()`, and `close()` independently.
 - [ ] (For WIP Renderer) Make world creation, execution, and disposal independent of engine runtime
+  - `McSceneViewState` resets a dedicated ECS session on world changes, but the engine still supplies scene resources and drives updates.
 - [ ] (Follow Up) Expose Minecraft world creation callbacks, chunk callbacks, etc.
+  - `WorldControl` installs chunk load and unload callbacks internally.
 
 ## 3.2. Entity and Storage Semantics
 
@@ -91,21 +91,30 @@ Planned work:
 - [x] Implement archetype based organization
 - [x] Support deferred entity operations and generation-based handles
 - [x] Support component queries and archetype migration
-- [ ] Review handle generation validity and concurrent access
-- [ ] Implement off-heap MemorySegment based archetypes
-- [ ] Implement lifecycle and storage regression tests
+- [x] Review handle generation validity and concurrent access
+  - Tests cover stale handles, generation exhaustion, and concurrent attempts to destroy the same entity.
+- [ ] Implement off-heap `MemorySegment`-based archetypes
+  - Generated codecs access primitive arrays for ordinary fields and a heap-backed `ByteBuffer` for each `@Packed` group.
+- [x] Implement lifecycle and storage regression tests
 
 ## 3.3. Job Execution and Synchronization
 
-- [ ] Define flush boundaries. There are currently no guards (can't flush when any system is still running)
+- [ ] Enforce flush boundaries for the full duration of each system update
+  - `EntityManager` blocks flushes while jobs hold storage, and `MinecraftScene` checks its own flows separately.
 - [ ] (Easy) Implement system execution MultiFlow (see SingleFlow for references)
 - [ ] (Hard & Time Consuming) Implement system execution scheduler (see https://github.com/CleanroomMC/Kirino-Engine/pull/8)
   - [ ] Component access chain read/write granularity, like `position.xyz.z | write` doesn't conflict with `position.xyz.y | write`
+    - `@JobDataQuery` resolves each field path to a primitive column but does not declare read or write access.
   - [ ] Find a proper algorithm to schedule the system execution (offline scheduling: build once & no demand on dynamic rebuild)
+    - `SingleFlow` sorts explicit barriers at build time and supports exactly one system.
 - [ ] Prevent and warn about potential race conditions inside active jobs? (If possible)
-- [ ] Stabilize job scheduling, data injection APIs
-- [ ] Validate failure propagation (haven't really thought about the failure propagation)
-- [ ] Implement concurrency stress tests & benchmark & optimize
+  - Workers process disjoint rows within a job, but callers still have to synchronize conflicting accesses across jobs.
+- [x] Stabilize job scheduling and data injection APIs
+  - The scheduler validates external inputs at launch and estimates each occupied row's workload once.
+- [x] Validate failure propagation
+  - Tests cover worker and callback failures, partial submission, cancellation, and cleanup after failure.
+- [x] Add concurrency stress tests, benchmark ECS operations, and optimize hot paths
+  - JMH covers command contention, bulk creation with and without preallocation, and direct column copies during migration.
 
 ---
 
@@ -113,7 +122,9 @@ Planned work:
 
 Planned work:
 - [ ] Separate infrastructure enablement, Engine lifecycle activation, and Render Delegate activation
+  - `KirinoConfig.isEnabled()` still requires both `enable` and `enableRenderDelegate` for engine startup.
 - [ ] Keep GL and ECS usable while the Render Delegate is disabled
+  - Clients can use `ImmediateShaderAccess.fromSourceLoader` and `CleanECSRuntime.create` outside the engine lifecycle.
 - [ ] Move useful utilities to ICS
 
 ---
@@ -136,6 +147,7 @@ This is about when we start working on the actual vanilla renderer replacement.
 - [ ] ([Engine Overview/Terrain Rendering](engine_overview.md)) SceneType abstraction is done
 - [ ] Vanilla rendering path is wired back to the delegated render call with SceneType integrated
 - [ ] A test scene is created and works through Kirino's pipeline
+  - Tests cover world changes, scene failures, and meshlet buffer growth in isolation.
 
 ## 5.2. Directions
 

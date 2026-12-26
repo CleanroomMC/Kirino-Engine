@@ -1,10 +1,11 @@
 package com.cleanroommc.kirino.engine.render.usage.ecs.struct;
 
-import com.cleanroommc.kirino.ecs.component.scan.CleanStructSignature;
+import com.cleanroommc.kirino.ecs.api.component.scan.CleanStructSignature;
 import org.joml.Vector3i;
 
 @CleanStructSignature
 public class Block {
+
     public Vector3i position;
     public int faceMask;
     public int positionAndFaceMask;

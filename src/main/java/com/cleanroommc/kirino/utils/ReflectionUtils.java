@@ -57,16 +57,16 @@ public final class ReflectionUtils {
     private ReflectionUtils() {
     }
 
+    // consider using ImagineBreaker if this lookup isn't privileged enough
+    private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
+
     /**
      * Only needed when looking up an obfuscated member name to prevent unnecessary class loading.
      */
-    private static final class Environment {
+    private static final class Obfuscation {
 
-        private static final boolean isDeobf = FMLLaunchHandler.isDeobfuscatedEnvironment();
+        private static final boolean DEOBFUSCATED = FMLLaunchHandler.isDeobfuscatedEnvironment();
     }
-
-    // consider using ImagineBreaker if this lookup isn't privileged enough
-    private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
 
     public static MethodHandles.Lookup getLookup() {
         return LOOKUP;
@@ -190,7 +190,7 @@ public final class ReflectionUtils {
         }
         boolean isStatic = isStaticResult.get();
 
-        boolean hasObfName = obfFieldName != null && !obfFieldName.isEmpty() && !Environment.isDeobf;
+        boolean hasObfName = obfFieldName != null && !obfFieldName.isEmpty() && !Obfuscation.DEOBFUSCATED;
         VarHandle handle = null;
         try {
             String name = hasObfName ? obfFieldName : fieldName;
@@ -235,7 +235,7 @@ public final class ReflectionUtils {
     //<editor-fold desc="find field">
     @Nullable
     public static Field findDeclaredField(Class<?> clazz, String fieldName, @Nullable String obfFieldName) {
-        boolean hasObfName = obfFieldName != null && !obfFieldName.isEmpty() && !Environment.isDeobf;
+        boolean hasObfName = obfFieldName != null && !obfFieldName.isEmpty() && !Obfuscation.DEOBFUSCATED;
         Field field = null;
         try {
             field = clazz.getDeclaredField(hasObfName ? obfFieldName : fieldName);
@@ -258,7 +258,7 @@ public final class ReflectionUtils {
 
     @Nullable
     public static Field findField(Class<?> clazz, String fieldName, @Nullable String obfFieldName) {
-        boolean hasObfName = obfFieldName != null && !obfFieldName.isEmpty() && !Environment.isDeobf;
+        boolean hasObfName = obfFieldName != null && !obfFieldName.isEmpty() && !Obfuscation.DEOBFUSCATED;
         Field field = null;
         try {
             field = clazz.getField(hasObfName ? obfFieldName : fieldName);
@@ -303,7 +303,7 @@ public final class ReflectionUtils {
         }
         boolean isStatic = isStaticResult.get();
 
-        boolean hasObfName = obfFieldName != null && !obfFieldName.isEmpty() && !Environment.isDeobf;
+        boolean hasObfName = obfFieldName != null && !obfFieldName.isEmpty() && !Obfuscation.DEOBFUSCATED;
         MethodHandle handle = null;
         try {
             String name = hasObfName ? obfFieldName : fieldName;
@@ -368,7 +368,7 @@ public final class ReflectionUtils {
         }
 
         boolean isStatic = isStaticResult.get();
-        boolean hasObfName = obfFieldName != null && !obfFieldName.isEmpty() && !Environment.isDeobf;
+        boolean hasObfName = obfFieldName != null && !obfFieldName.isEmpty() && !Obfuscation.DEOBFUSCATED;
         MethodHandle handle = null;
         try {
             String name = hasObfName ? obfFieldName : fieldName;
@@ -413,7 +413,7 @@ public final class ReflectionUtils {
     //<editor-fold desc="find method">
     @Nullable
     public static Method findDeclaredMethod(Class<?> clazz, String methodName, @Nullable String obfMethodName, Class<?>... params) {
-        boolean hasObfName = obfMethodName != null && !obfMethodName.isEmpty() && !Environment.isDeobf;
+        boolean hasObfName = obfMethodName != null && !obfMethodName.isEmpty() && !Obfuscation.DEOBFUSCATED;
         Method method = null;
         try {
             method = clazz.getDeclaredMethod(hasObfName ? obfMethodName : methodName, params);
@@ -436,7 +436,7 @@ public final class ReflectionUtils {
 
     @Nullable
     public static Method findMethod(Class<?> clazz, String methodName, @Nullable String obfMethodName, Class<?>... params) {
-        boolean hasObfName = obfMethodName != null && !obfMethodName.isEmpty() && !Environment.isDeobf;
+        boolean hasObfName = obfMethodName != null && !obfMethodName.isEmpty() && !Obfuscation.DEOBFUSCATED;
         Method method = null;
         try {
             method = clazz.getMethod(hasObfName ? obfMethodName : methodName, params);
@@ -472,8 +472,13 @@ public final class ReflectionUtils {
      * @return A {@link MethodHandle} representing the method
      */
     @Nullable
-    public static MethodHandle getMethod(Class<?> clazz, String methodName, @Nullable String obfMethodName,
-                                         Class<?> returnClass, Class<?>... params) {
+    public static MethodHandle getMethod(
+            Class<?> clazz,
+            String methodName,
+            @Nullable String obfMethodName,
+            Class<?> returnClass,
+            Class<?>... params) {
+
         Optional<MethodHandles.Lookup> lookupResult = getPrivateLookup(clazz);
         Preconditions.checkState(lookupResult.isPresent());
 
@@ -486,7 +491,7 @@ public final class ReflectionUtils {
         boolean isStatic = isStaticResult.get();
 
         MethodType methodType = MethodType.methodType(returnClass, params);
-        boolean hasObfName = obfMethodName != null && !obfMethodName.isEmpty() && !Environment.isDeobf;
+        boolean hasObfName = obfMethodName != null && !obfMethodName.isEmpty() && !Obfuscation.DEOBFUSCATED;
         MethodHandle handle = null;
         try {
             String name = hasObfName ? obfMethodName : methodName;
@@ -526,8 +531,7 @@ public final class ReflectionUtils {
      * @return A {@link MethodHandle} representing the method
      */
     @Nullable
-    public static MethodHandle getMethod(Class<?> clazz, String methodName,
-                                         Class<?> returnClass, Class<?>... params) {
+    public static MethodHandle getMethod(Class<?> clazz, String methodName, Class<?> returnClass, Class<?>... params) {
         return getMethod(clazz, methodName, null, returnClass, params);
     }
     //</editor-fold>

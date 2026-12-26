@@ -1,9 +1,9 @@
 package com.cleanroommc.kirino;
 
 import com.cleanroommc.kirino.config.KirinoConfig;
-import com.cleanroommc.kirino.ecs.component.scan.event.ComponentScanningEvent;
-import com.cleanroommc.kirino.ecs.component.scan.event.StructScanningEvent;
-import com.cleanroommc.kirino.ecs.job.event.JobRegistrationEvent;
+import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
+import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
+import com.cleanroommc.kirino.ecs.api.job.event.JobRegistrationEvent;
 import com.cleanroommc.kirino.engine.FramePhase;
 import com.cleanroommc.kirino.engine.KirinoEngine;
 import com.cleanroommc.kirino.engine.render.core.*;
@@ -65,6 +65,7 @@ public final class KirinoClientCore {
 
     // to isolate static initialization that involves Minecraft
     final static class MC {
+
         private static final Minecraft MINECRAFT;
 
         static {
@@ -126,7 +127,7 @@ public final class KirinoClientCore {
             return;
         }
 
-        MethodHolder2.getMcSceneViewState(KIRINO_ENGINE).scene.notifyBlockUpdate(x, y, z, oldState, newState);
+        MethodHolder2.getMcSceneViewState(KIRINO_ENGINE).notifyBlockUpdate(x, y, z, oldState, newState);
     }
 
     /**
@@ -154,7 +155,7 @@ public final class KirinoClientCore {
             return;
         }
 
-        MethodHolder2.getMcSceneViewState(KIRINO_ENGINE).scene.notifyLightUpdate(x, y, z);
+        MethodHolder2.getMcSceneViewState(KIRINO_ENGINE).notifyLightUpdate(x, y, z);
     }
     //</editor-fold>
 
@@ -581,6 +582,7 @@ public final class KirinoClientCore {
      * Holder class to initialize-on-demand necessary method handles.
      */
     private static final class MethodHolder1 {
+
         static final EntityRendererDelegate DELEGATE;
 
         static {
@@ -772,6 +774,7 @@ public final class KirinoClientCore {
      * Holder class to initialize-on-demand necessary method handles.
      */
     private static final class MethodHolder2 {
+
         static final KirinoEngineDelegate DELEGATE;
 
         static {

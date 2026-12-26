@@ -605,7 +605,6 @@ public class ShaderProgram extends GLDisposable {
     /**
      * Target-bound path.
      */
-    @ReflectiveInvocation
     private ShaderProgram(@NonNull Shader @NonNull ... shaders) {
         this(false, shaders);
     }

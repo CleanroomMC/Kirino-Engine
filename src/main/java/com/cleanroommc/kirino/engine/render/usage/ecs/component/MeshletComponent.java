@@ -1,9 +1,11 @@
 package com.cleanroommc.kirino.engine.render.usage.ecs.component;
 
-import com.cleanroommc.kirino.engine.render.usage.scene.gpu_meshlet.MeshletGpuRegistry;
-import com.cleanroommc.kirino.ecs.component.scan.CleanComponentSignature;
+import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
+import com.cleanroommc.kirino.ecs.api.component.Packed;
+import com.cleanroommc.kirino.ecs.api.component.scan.CleanComponentSignature;
 import com.cleanroommc.kirino.engine.render.usage.ecs.struct.AABB;
 import com.cleanroommc.kirino.engine.render.usage.ecs.struct.Block;
+import com.cleanroommc.kirino.engine.render.usage.scene.gpu_meshlet.MeshletGpuRegistry;
 import com.google.common.base.Preconditions;
 import org.joml.Vector3f;
 import org.jspecify.annotations.NonNull;
@@ -13,7 +15,8 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 @CleanComponentSignature
-public class MeshletComponent implements com.cleanroommc.kirino.ecs.component.CleanComponent, Iterable<Block> {
+public class MeshletComponent implements CleanComponent, Iterable<Block> {
+
     public AABB aabb = new AABB();
     public Vector3f normal = new Vector3f();
 
@@ -46,37 +49,72 @@ public class MeshletComponent implements com.cleanroommc.kirino.ecs.component.Cl
 
     public int blockCount = 0;
 
+    @Packed(group = 1)
     public Block block0 = new Block();
+    @Packed(group = 1)
     public Block block1 = new Block();
+    @Packed(group = 1)
     public Block block2 = new Block();
+    @Packed(group = 1)
     public Block block3 = new Block();
+    @Packed(group = 1)
     public Block block4 = new Block();
+    @Packed(group = 1)
     public Block block5 = new Block();
+    @Packed(group = 1)
     public Block block6 = new Block();
+    @Packed(group = 1)
     public Block block7 = new Block();
+
+    @Packed(group = 2)
     public Block block8 = new Block();
+    @Packed(group = 2)
     public Block block9 = new Block();
+    @Packed(group = 2)
     public Block block10 = new Block();
+    @Packed(group = 2)
     public Block block11 = new Block();
+    @Packed(group = 2)
     public Block block12 = new Block();
+    @Packed(group = 2)
     public Block block13 = new Block();
+    @Packed(group = 2)
     public Block block14 = new Block();
+    @Packed(group = 2)
     public Block block15 = new Block();
+
+    @Packed(group = 3)
     public Block block16 = new Block();
+    @Packed(group = 3)
     public Block block17 = new Block();
+    @Packed(group = 3)
     public Block block18 = new Block();
+    @Packed(group = 3)
     public Block block19 = new Block();
+    @Packed(group = 3)
     public Block block20 = new Block();
+    @Packed(group = 3)
     public Block block21 = new Block();
+    @Packed(group = 3)
     public Block block22 = new Block();
+    @Packed(group = 3)
     public Block block23 = new Block();
+
+    @Packed(group = 4)
     public Block block24 = new Block();
+    @Packed(group = 4)
     public Block block25 = new Block();
+    @Packed(group = 4)
     public Block block26 = new Block();
+    @Packed(group = 4)
     public Block block27 = new Block();
+    @Packed(group = 4)
     public Block block28 = new Block();
+    @Packed(group = 4)
     public Block block29 = new Block();
+    @Packed(group = 4)
     public Block block30 = new Block();
+    @Packed(group = 4)
     public Block block31 = new Block();
 
     public Block getBlock(int index) {
@@ -172,6 +210,7 @@ public class MeshletComponent implements com.cleanroommc.kirino.ecs.component.Cl
     @Override
     public Iterator<Block> iterator() {
         return new Iterator<>() {
+
             private int index = 0;
 
             @Override

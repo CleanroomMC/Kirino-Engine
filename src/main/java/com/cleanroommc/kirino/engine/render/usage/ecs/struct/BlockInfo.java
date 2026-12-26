@@ -1,9 +1,10 @@
 package com.cleanroommc.kirino.engine.render.usage.ecs.struct;
 
-import com.cleanroommc.kirino.ecs.component.scan.CleanStructSignature;
+import com.cleanroommc.kirino.ecs.api.component.scan.CleanStructSignature;
 
 @CleanStructSignature
 public class BlockInfo {
+
     /**
      * <p><b>0</b>: yz<1, 1></p>
      */

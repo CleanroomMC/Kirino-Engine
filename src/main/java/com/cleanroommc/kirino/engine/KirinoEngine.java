@@ -1,6 +1,8 @@
 package com.cleanroommc.kirino.engine;
 
-import com.cleanroommc.kirino.ecs.CleanECSRuntime;
+import com.cleanroommc.anone.reveal.ReflectiveAccess;
+import com.cleanroommc.anone.reveal.ReflectiveInvocation;
+import com.cleanroommc.kirino.ecs.api.CleanECSRuntime;
 import com.cleanroommc.kirino.engine.process.analysis.install.AnalyticalWorldInstaller;
 import com.cleanroommc.kirino.engine.process.graphics.install.GraphicsWorldInstaller;
 import com.cleanroommc.kirino.engine.process.graphics.view.GraphicsWorldViewImpl;
@@ -29,7 +31,7 @@ import java.util.List;
 
 public class KirinoEngine {
 
-    @SuppressWarnings("FieldCanBeLocal")
+    @ReflectiveAccess
     private final GraphicsRuntimeBundle graphicsRuntimeBundle;
 
     @SuppressWarnings("FieldCanBeLocal")
@@ -38,10 +40,10 @@ public class KirinoEngine {
     @SuppressWarnings("FieldCanBeLocal")
     private final RuntimeShaderBundle runtimeShaderBundle;
 
-    @SuppressWarnings("FieldCanBeLocal")
+    @ReflectiveAccess
     private final McSceneViewState mcSceneViewState;
 
-    @SuppressWarnings("FieldCanBeLocal")
+    @ReflectiveAccess
     private final McIntegrationBundle mcIntegrationBundle;
 
     @SuppressWarnings("FieldCanBeLocal")
@@ -81,6 +83,7 @@ public class KirinoEngine {
      * To be more specific, everything can be safely initialized and depended on without the GL context.
      */
     @SuppressWarnings("unchecked")
+    @ReflectiveInvocation
     private KirinoEngine(
             @NonNull EventBus eventBus,
             @NonNull Logger logger,
@@ -168,6 +171,18 @@ public class KirinoEngine {
                         shaderIntrospection),
                 resourceLayout,
                 headlessInstallers.toArray(ModuleInstaller[]::new));
+
+        ShutdownManager.registerBeforeResources(() -> {
+            try {
+                ecsRuntime.close();
+            } catch (Throwable cause) {
+                if (ecsRuntime.state() != CleanECSRuntime.State.CLOSED) {
+                    throw cause;
+                }
+
+                logger.error("Engine ECS shutdown completed with errors.", cause);
+            }
+        });
     }
 
     private boolean modeChosen = false;
@@ -265,6 +280,7 @@ public class KirinoEngine {
 
     //<editor-fold desc="method holder">
     private static final class MethodHolder {
+
         static final Delegate DELEGATE;
 
         static {
