@@ -110,6 +110,9 @@ public final class GLDeviceInfo {
     private int maxComputeWorkGroupCountZ;
 
     private int minMapBufferAlignment;
+    private int sparseBufferPageBytes;
+    private boolean namedBufferPageCommitment;
+    private boolean vertexShaderLayer;
 
     /**
      * <code>GL_VERSION</code>: Major OpenGL version number parsed from the version string.
@@ -756,6 +759,18 @@ public final class GLDeviceInfo {
         return minMapBufferAlignment;
     }
 
+    public int getSparseBufferPageBytes() {
+        return sparseBufferPageBytes;
+    }
+
+    public boolean supportsNamedBufferPageCommitment() {
+        return namedBufferPageCommitment;
+    }
+
+    public boolean supportsVertexShaderLayer() {
+        return vertexShaderLayer;
+    }
+
     /**
      * <p>Note: Must capture the snapshot on the thread that owns a GL context.</p>
      */
@@ -764,6 +779,8 @@ public final class GLDeviceInfo {
         GLCapabilities caps = org.lwjgl.opengl.GL.getCapabilities();
 
         GLDeviceInfo info = new GLDeviceInfo();
+
+        info.vertexShaderLayer = caps.GL_ARB_shader_viewport_layer_array;
 
         String ver = GL11.glGetString(GL11.GL_VERSION);
         info.version = ver;
@@ -988,6 +1005,11 @@ public final class GLDeviceInfo {
             info.minMapBufferAlignment = GL11.glGetInteger(GL42.GL_MIN_MAP_BUFFER_ALIGNMENT);
         }
 
+        if (caps.GL_ARB_sparse_buffer) {
+            info.sparseBufferPageBytes = GL11.glGetInteger(ARBSparseBuffer.GL_SPARSE_BUFFER_PAGE_SIZE_ARB);
+            info.namedBufferPageCommitment = caps.glNamedBufferPageCommitmentARB != 0;
+        }
+
         return info;
     }
 
@@ -1068,6 +1090,7 @@ public final class GLDeviceInfo {
             (maxVertexAttribStride) Max Vertex Attribute Stride                          : %s
 
             ---------------- Shader ----------------
+            (vertexShaderLayer) Vertex Shader Layer Output                               : %s
             (maxUniformComponentsVertex) Max Vertex Uniform Components                   : %s
             (maxUniformComponentsFragment) Max Fragment Uniform Components               : %s
             (maxUniformComponentsGeometry) Max Geometry Uniform Components               : %s
@@ -1129,6 +1152,8 @@ public final class GLDeviceInfo {
 
             ---------------- Buffer Mapping ----------------
             (minMapBufferAlignment) Min Map Buffer Alignment                             : %s
+            (sparseBufferPageBytes) Sparse Buffer Page Size (bytes)                      : %s
+            (namedBufferPageCommitment) Named Buffer Page Commitment                     : %s
 
             ========================================================
             """.formatted(
@@ -1175,6 +1200,7 @@ public final class GLDeviceInfo {
                 maxVertexAttribRelativeOffset > 0 ? maxVertexAttribRelativeOffset : na,
                 maxVertexAttribStride > 0 ? maxVertexAttribStride : na,
 
+                vertexShaderLayer,
                 maxUniformComponentsVertex > 0 ? maxUniformComponentsVertex : na,
                 maxUniformComponentsFragment > 0 ? maxUniformComponentsFragment : na,
                 maxUniformComponentsGeometry > 0 ? maxUniformComponentsGeometry : na,
@@ -1230,6 +1256,8 @@ public final class GLDeviceInfo {
                 maxComputeWorkGroupCountY > 0 ? maxComputeWorkGroupCountY : na,
                 maxComputeWorkGroupCountZ > 0 ? maxComputeWorkGroupCountZ : na,
 
-                minMapBufferAlignment > 0 ? minMapBufferAlignment : na);
+                minMapBufferAlignment > 0 ? minMapBufferAlignment : na,
+                sparseBufferPageBytes > 0 ? sparseBufferPageBytes : na,
+                namedBufferPageCommitment);
     }
 }
