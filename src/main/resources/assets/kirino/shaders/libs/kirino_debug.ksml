@@ -1,0 +1,390 @@
+@module kirino_debug
+@gl_version 430 core
+
+@export
+@code """
+uint invalidUint()
+{
+    return 0xffffffffu;
+}
+"""
+
+@export
+@code """
+bool validUint(uint value)
+{
+    return value != kirino_debug.invalidUint();
+}
+"""
+
+@export
+@code """
+float invalidFloat()
+{
+    return uintBitsToFloat(0x7fc00000u);
+}
+"""
+
+@export
+@code """
+bool validFloat(float value)
+{
+    return !isnan(value) && !isinf(value);
+}
+"""
+
+@export
+@code """
+vec3 invalidVec3()
+{
+    return vec3(kirino_debug.invalidFloat());
+}
+"""
+
+@export
+@code """
+bool validVec3(vec3 value)
+{
+    return !any(isnan(value)) && !any(isinf(value));
+}
+"""
+
+@feature KIRINO_TRACE
+@code """
+bool activeStage()
+{
+    return KirinoEngine_Debug_traceLimit != 0u
+        && (KirinoEngine_Debug_traceStage == KIRINO_STAGE || !kirino_debug.validUint(KirinoEngine_Debug_traceStage));
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@code """
+bool activeStage()
+{
+    return false;
+}
+"""
+
+@feature KIRINO_TRACE
+@export
+@code """
+uint count(uint index)
+{
+    if (!kirino_debug.activeStage() || index >= KIRINO_DEBUG_COUNTERS) {
+        return kirino_debug.invalidUint();
+    }
+    return atomicAdd(KirinoEngine_Debug_traceCounters[min(index, KIRINO_DEBUG_COUNTERS - 1u)], 0u);
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@export
+@code """
+uint count(uint index)
+{
+    return kirino_debug.invalidUint();
+}
+"""
+
+@export
+@code """
+uint countClamped(uint index, uint maxCount)
+{
+    uint value = kirino_debug.count(index);
+    return kirino_debug.validUint(value) ? min(value, maxCount) : value;
+}
+"""
+
+@feature KIRINO_TRACE
+@code """
+uint reserve(uint index, uint amount, uint maxCount, bool saturate)
+{
+    if (amount == 0u) {
+        return kirino_debug.invalidUint();
+    }
+    uint current = kirino_debug.count(index);
+    while (kirino_debug.validUint(current)) {
+        bool fits = amount <= maxCount && current <= maxCount - amount;
+        if (!fits && saturate) {
+            break;
+        }
+        uint next = current + min(amount, 0xffffffffu - current);
+        uint observed = atomicCompSwap(KirinoEngine_Debug_traceCounters[min(index, KIRINO_DEBUG_COUNTERS - 1u)],
+                current, next);
+        if (observed == current) {
+            return fits ? current : kirino_debug.invalidUint();
+        }
+        current = observed;
+    }
+    return kirino_debug.invalidUint();
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@code """
+uint reserve(uint index, uint amount, uint maxCount, bool saturate)
+{
+    return kirino_debug.invalidUint();
+}
+"""
+
+@export
+@code """
+uint allocBlockSafe(uint index, uint amount, uint maxCount)
+{
+    return kirino_debug.reserve(index, amount, maxCount, false);
+}
+"""
+
+@export
+@code """
+uint allocSafe(uint index, uint maxCount)
+{
+    return kirino_debug.allocBlockSafe(index, 1u, maxCount);
+}
+"""
+
+@export
+@code """
+uint alloc(uint index)
+{
+    return kirino_debug.allocSafe(index, 0xffffffffu);
+}
+"""
+
+@export
+@code """
+uint allocClampSafe(uint index, uint maxCount)
+{
+    return kirino_debug.reserve(index, 1u, maxCount, true);
+}
+"""
+
+@feature KIRINO_TRACE
+@export
+@code """
+bool resetCounter(uint index)
+{
+    if (!kirino_debug.activeStage() || index >= KIRINO_DEBUG_COUNTERS) {
+        return false;
+    }
+    atomicExchange(KirinoEngine_Debug_traceCounters[min(index, KIRINO_DEBUG_COUNTERS - 1u)], 0u);
+    return true;
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@export
+@code """
+bool resetCounter(uint index)
+{
+    return false;
+}
+"""
+
+@feature KIRINO_TRACE
+@code """
+bool writeRecord(uint index, uint tag, uint invocation, vec4 value)
+{
+    if (!kirino_debug.activeStage() || index >= KirinoEngine_Debug_traceLimit) {
+        return false;
+    }
+    KirinoEngine_Debug_traceRecords[2u * index] = uvec4(KIRINO_STAGE, tag, invocation, 0u);
+    KirinoEngine_Debug_traceRecords[2u * index + 1u] = floatBitsToUint(value);
+    return true;
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@code """
+bool writeRecord(uint index, uint tag, uint invocation, vec4 value)
+{
+    return false;
+}
+"""
+
+@feature KIRINO_TRACE
+@export
+@code """
+bool hasRecord(uint index)
+{
+    if (!kirino_debug.activeStage() || index >= KirinoEngine_Debug_traceLimit) {
+        return false;
+    }
+    return KirinoEngine_Debug_traceRecords[2u * index].x != 0u;
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@export
+@code """
+bool hasRecord(uint index)
+{
+    return false;
+}
+"""
+
+@feature KIRINO_TRACE
+@export
+@code """
+vec3 readVec3fRecord(uint index)
+{
+    if (!kirino_debug.hasRecord(index)) {
+        return kirino_debug.invalidVec3();
+    }
+    return uintBitsToFloat(KirinoEngine_Debug_traceRecords[2u * index + 1u].xyz);
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@export
+@code """
+vec3 readVec3fRecord(uint index)
+{
+    return kirino_debug.invalidVec3();
+}
+"""
+
+@feature KIRINO_TRACE
+@export
+@code """
+uint readVec3fRecordMeta(uint index)
+{
+    if (!kirino_debug.hasRecord(index)) {
+        return kirino_debug.invalidUint();
+    }
+    return KirinoEngine_Debug_traceRecords[2u * index].z;
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@export
+@code """
+uint readVec3fRecordMeta(uint index)
+{
+    return kirino_debug.invalidUint();
+}
+"""
+
+@export
+@code """
+bool writeVec3fRecordMeta(uint index, vec3 value, uint meta)
+{
+    return kirino_debug.writeRecord(index, 0u, meta, vec4(value, 1.0));
+}
+"""
+
+@feature KIRINO_TRACE
+@export
+@code """
+bool writeVec3fRecord(uint index, vec3 value)
+{
+    if (!kirino_debug.hasRecord(index)) {
+        return kirino_debug.writeRecord(index, 0u, kirino_debug.invalidUint(), vec4(value, 1.0));
+    }
+    KirinoEngine_Debug_traceRecords[2u * index + 1u].xyz = floatBitsToUint(value);
+    return true;
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@export
+@code """
+bool writeVec3fRecord(uint index, vec3 value)
+{
+    return false;
+}
+"""
+
+@feature KIRINO_TRACE
+@export
+@code """
+bool accepts(uint tag, uint invocation)
+{
+    return kirino_debug.activeStage()
+        && (!kirino_debug.validUint(KirinoEngine_Debug_traceTag) || KirinoEngine_Debug_traceTag == tag)
+        && (!kirino_debug.validUint(KirinoEngine_Debug_traceInvocation)
+            || KirinoEngine_Debug_traceInvocation == invocation);
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@export
+@code """
+bool accepts(uint tag, uint invocation)
+{
+    return false;
+}
+"""
+
+@feature KIRINO_TRACE
+@export
+@code """
+int writeSample(uint tag, uint invocation, vec4 value)
+{
+    if (!kirino_debug.accepts(tag, invocation)) {
+        return -1;
+    }
+    uint slot = kirino_debug.allocSafe(1u, KirinoEngine_Debug_traceLimit);
+    return kirino_debug.writeRecord(slot, tag, invocation, value) ? int(slot) : -1;
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@export
+@code """
+int writeSample(uint tag, uint invocation, vec4 value)
+{
+    return -1;
+}
+"""
+
+@export
+@code """
+void trace(uint tag, uint invocation, vec4 value)
+{
+    kirino_debug.writeSample(tag, invocation, value);
+}
+"""
+
+@export
+@code """
+uint beginVec3Stream()
+{
+    return kirino_debug.allocClampSafe(0u, 0xffffffffu);
+}
+"""
+
+@export
+@code """
+int putVec3(uint header, vec3 value)
+{
+    return kirino_debug.validUint(header) ? kirino_debug.writeSample(0u, header, vec4(value, 1.0)) : -1;
+}
+"""
+
+@feature KIRINO_TRACE
+@export
+@code """
+uint watchedPixel(ivec2 pixel, ivec2 size)
+{
+    if (!kirino_debug.activeStage()) {
+        return kirino_debug.invalidUint();
+    }
+    if (!kirino_debug.validUint(KirinoEngine_Debug_traceInvocation) || KirinoEngine_Debug_traceInvocation == 0u) {
+        return all(equal(pixel, size / 2)) ? 0u : kirino_debug.invalidUint();
+    }
+    uint index = uint(pixel.y * size.x + pixel.x) + 1u;
+    return KirinoEngine_Debug_traceInvocation == index ? index : kirino_debug.invalidUint();
+}
+"""
+
+@feature KIRINO_NO_TRACE
+@export
+@code """
+uint watchedPixel(ivec2 pixel, ivec2 size)
+{
+    return kirino_debug.invalidUint();
+}
+"""

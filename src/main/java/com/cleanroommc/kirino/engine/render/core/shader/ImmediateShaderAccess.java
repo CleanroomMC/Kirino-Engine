@@ -1,5 +1,7 @@
 package com.cleanroommc.kirino.engine.render.core.shader;
 
+import com.cleanroommc.kirino.engine.render.core.shader.compile.KsmlShaderCompiler;
+import com.cleanroommc.kirino.engine.render.core.shader.compile.ShaderCompileOptions;
 import com.cleanroommc.kirino.gl.shader.*;
 import com.cleanroommc.kirino.utils.MinecraftResourceUtils;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
@@ -23,14 +25,14 @@ public class ImmediateShaderAccess {
     private static final Logger LOGGER = LogManager.getLogger("Kirino ImmediateShaderAccess");
     private static final DefaultShaderAnalyzer ANALYZER = new DefaultShaderAnalyzer();
 
-    private final SourceLoader sourceLoader;
+    private final KsmlShaderCompiler compiler;
 
     public ImmediateShaderAccess() {
         this((SourceLoader) rl -> MinecraftResourceUtils.readText(rl, MinecraftResourceUtils.NewLineType.BACK_SLASH_N));
     }
 
     private ImmediateShaderAccess(SourceLoader sourceLoader) {
-        this.sourceLoader = sourceLoader;
+        compiler = new KsmlShaderCompiler(sourceLoader::load, false);
     }
 
     @NonNull
@@ -68,8 +70,18 @@ public class ImmediateShaderAccess {
      */
     @NonNull
     public Shader makeShader(@NonNull ResourceLocation rl, @NonNull ShaderAnalyzer analyzer) {
+        return makeShader(rl, analyzer, ShaderCompileOptions.DEFAULT);
+    }
+
+    @NonNull
+    public Shader makeShader(
+            @NonNull ResourceLocation rl,
+            @NonNull ShaderAnalyzer analyzer,
+            @NonNull ShaderCompileOptions options) {
+
         Preconditions.checkNotNull(rl);
         Preconditions.checkNotNull(analyzer);
+        Preconditions.checkNotNull(options);
 
         String rawRl = rl.toString();
         int lastDot = rawRl.lastIndexOf('.');
@@ -83,7 +95,7 @@ public class ImmediateShaderAccess {
             throw new IllegalStateException("Invalid Shader ResourceLocation " + rawRl + ". Can't parse the shader type.");
         }
 
-        String shaderSource = sourceLoader.load(rl);
+        String shaderSource = compiler.compile(rl, shaderType, options);
 
         LOGGER.debug("{} Shader \"{}\" assembled:\n{}",
                 shaderType.toString(),

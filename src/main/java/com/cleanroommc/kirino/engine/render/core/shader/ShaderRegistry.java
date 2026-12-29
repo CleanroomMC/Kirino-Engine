@@ -1,26 +1,34 @@
 package com.cleanroommc.kirino.engine.render.core.shader;
 
+import com.cleanroommc.kirino.engine.render.core.shader.compile.KsmlShaderCompiler;
 import com.cleanroommc.kirino.engine.render.core.shader.compile.ShaderCompileOptions;
-import com.cleanroommc.kirino.engine.render.core.shader.compile.ShaderDebugInjection;
-import com.cleanroommc.kirino.engine.render.core.shader.compile.ShaderRemapHelper;
-import com.cleanroommc.kirino.gl.shader.ShaderAnalyzer;
 import com.cleanroommc.kirino.gl.shader.Shader;
+import com.cleanroommc.kirino.gl.shader.ShaderAnalyzer;
 import com.cleanroommc.kirino.gl.shader.ShaderProgram;
 import com.cleanroommc.kirino.gl.shader.ShaderType;
 import com.cleanroommc.kirino.utils.MinecraftResourceUtils;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
-import com.google.common.base.Preconditions;
 import com.cleanroommc.kirino.utils.ResourceLocation;
+import com.google.common.base.Preconditions;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.invoke.MethodHandle;
-import java.util.*;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 public class ShaderRegistry {
 
+    private final KsmlShaderCompiler compiler;
     private final Map<ResourceLocation, Shader> shaders = new HashMap<>();
+
+    public ShaderRegistry(boolean enableShaderDebug) {
+        compiler = new KsmlShaderCompiler(
+                rl -> MinecraftResourceUtils.readText(rl, MinecraftResourceUtils.NewLineType.BACK_SLASH_N),
+                enableShaderDebug);
+    }
 
     /**
      * This step is purely string manipulation and parsing. No GL submissions involved.
@@ -29,12 +37,11 @@ public class ShaderRegistry {
     public Shader register(
             @NonNull Logger logger,
             net.minecraft.util.@NonNull ResourceLocation rl,
-            @Nullable ShaderCompileOptions options,
-            boolean enableShaderDebug) {
+            @Nullable ShaderCompileOptions options) {
 
         Preconditions.checkNotNull(rl);
 
-        return register(logger, new ResourceLocation(rl.getNamespace(), rl.getPath()), options, enableShaderDebug);
+        return register(logger, new ResourceLocation(rl.getNamespace(), rl.getPath()), options);
     }
 
     /**
@@ -44,8 +51,7 @@ public class ShaderRegistry {
     public Shader register(
             @NonNull Logger logger,
             @NonNull ResourceLocation rl,
-            @Nullable ShaderCompileOptions options,
-            boolean enableShaderDebug) {
+            @Nullable ShaderCompileOptions options) {
 
         Preconditions.checkNotNull(logger);
         Preconditions.checkNotNull(rl);
@@ -61,34 +67,7 @@ public class ShaderRegistry {
             throw new IllegalStateException("Invalid Shader ResourceLocation " + rawRl + ". Can't parse the shader type.");
         }
 
-        String shaderSource = MinecraftResourceUtils.readText(rl, MinecraftResourceUtils.NewLineType.BACK_SLASH_N);
-
-        List<ShaderDebugInjection.Type> debugTypes = null;
-        if (enableShaderDebug && options != null) {
-            debugTypes = ShaderDebugInjection.parse(options.debugFlags);
-        }
-
-        // todo: integrate ksmlc here
-
-        // todo: temp; to be refactored
-        if (debugTypes != null && debugTypes.contains(ShaderDebugInjection.Type.VEC3F_DEBUG)) {
-            shaderSource = ShaderDebugInjection.inject(shaderSource, MinecraftResourceUtils.readText(
-                    new ResourceLocation("kirino:shaders/debug/highlevel/temp_kirino_debug_vec3f.glsl"),
-                    MinecraftResourceUtils.NewLineType.BACK_SLASH_N));
-        }
-
-        Map<String, String> remap = new HashMap<>();
-
-        // debug infra injection
-        if (debugTypes != null && !debugTypes.isEmpty()) {
-            Set<String> remapFields = new HashSet<>();
-            shaderSource = ShaderDebugInjection.injectDebugInfra(shaderSource, debugTypes, remapFields);
-            remap.putAll(ShaderDebugInjection.resolveDebugRemap(remapFields));
-        }
-
-        if (!remap.isEmpty()) {
-            shaderSource = ShaderRemapHelper.remap(shaderSource, remap);
-        }
+        String shaderSource = compiler.compile(rl, shaderType, options == null ? ShaderCompileOptions.DEFAULT : options);
 
         logger.debug("{} Shader \"{}\" assembled:\n{}",
                 shaderType.toString(),

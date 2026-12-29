@@ -1,137 +1,266 @@
 package com.cleanroommc.kirino.engine.render.core.debug.shader;
 
-import com.cleanroommc.kirino.KirinoCommonCore;
+import com.cleanroommc.kirino.gl.GLDeviceInfo;
+import com.cleanroommc.kirino.gl.GLFence;
+import com.cleanroommc.kirino.gl.binding.BindingPlan;
 import com.cleanroommc.kirino.gl.buffer.GLBuffer;
-import com.cleanroommc.kirino.gl.buffer.meta.MapBufferAccessBit;
 import com.cleanroommc.kirino.gl.buffer.view.SSBOView;
-import org.lwjgl.opengl.*;
+import com.cleanroommc.kirino.gl.shader.ShaderType;
+import com.google.common.base.Preconditions;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL42;
+import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
-public final class ShaderDebugResource {
+import static com.cleanroommc.kirino.engine.render.core.debug.shader.ShaderDebugProtocol.*;
 
-    public static final ShaderDebugResource RESOURCE;
+public final class ShaderDebugResource implements AutoCloseable {
 
-    // todo: temp; refactor
-    static {
-        RESOURCE = new ShaderDebugResource();
-        RESOURCE.lateInit();
+    public static final BindingPlan.Key KEY = new BindingPlan.Key(BindingPlan.Target.STORAGE, STORAGE_BLOCK);
+
+    public record Sample(
+            int stage,
+            int tag,
+            int invocation,
+            float x,
+            float y,
+            float z,
+            float w) {
     }
 
-    private SSBOView ssboVec3;
-    private SSBOView ssboCounter;
-    private SSBOView ssboTemp;
+    public static final class Capture {
 
-    public SSBOView getSsboVec3() {
-        return ssboVec3;
-    }
+        private final long frameId;
+        private final Filter filter;
+        private final int[] counters;
+        private final int capacity;
+        private final int[] indices;
+        private final List<Sample> samples;
 
-    public SSBOView getSsboCounter() {
-        return ssboCounter;
-    }
+        private Capture(long frameId, Filter filter, ByteBuffer data, int capacity) {
+            this.frameId = frameId;
+            this.filter = filter;
+            this.capacity = capacity;
+            counters = new int[COUNTERS];
+            data.position(FILTER_BYTES).asIntBuffer().get(counters);
 
-    public SSBOView getSsboTemp() {
-        return ssboTemp;
-    }
+            var written = new ArrayList<Sample>();
+            var slots = new IntArrayList();
+            for (int i = 0; i < capacity; i++) {
+                int base = HEADER + STRIDE * i;
+                int stage = data.getInt(base);
+                if (stage == 0) {
+                    continue;
+                }
 
-    public void lateInit() {
-        ssboVec3 = new SSBOView(new GLBuffer());
-        ssboCounter = new SSBOView(new GLBuffer());
-        ssboTemp = new SSBOView(new GLBuffer());
+                slots.add(i);
+                written.add(new Sample(
+                        stage,
+                        data.getInt(base + 4),
+                        data.getInt(base + 8),
+                        data.getFloat(base + 16),
+                        data.getFloat(base + 20),
+                        data.getFloat(base + 24),
+                        data.getFloat(base + 28)));
+            }
 
-        ssboVec3.bind();
-        ssboVec3.allocPersistent(4096 * 16, MapBufferAccessBit.READ_BIT, MapBufferAccessBit.WRITE_BIT, MapBufferAccessBit.MAP_PERSISTENT_BIT, MapBufferAccessBit.MAP_COHERENT_BIT);
-        ssboVec3.clearUint0();
-        ssboVec3.mapPersistent(0, 4096 * 16, MapBufferAccessBit.READ_BIT, MapBufferAccessBit.WRITE_BIT, MapBufferAccessBit.MAP_PERSISTENT_BIT, MapBufferAccessBit.MAP_COHERENT_BIT);
-
-        ssboCounter.bind();
-        ssboCounter.allocPersistent(1024 * 4, MapBufferAccessBit.READ_BIT, MapBufferAccessBit.WRITE_BIT, MapBufferAccessBit.MAP_PERSISTENT_BIT, MapBufferAccessBit.MAP_COHERENT_BIT);
-        ssboCounter.clearUint0();
-        ssboCounter.mapPersistent(0, 1024 * 4, MapBufferAccessBit.READ_BIT, MapBufferAccessBit.WRITE_BIT, MapBufferAccessBit.MAP_PERSISTENT_BIT, MapBufferAccessBit.MAP_COHERENT_BIT);
-
-        ssboTemp.bind();
-        ssboTemp.allocPersistent(4096 * 16, MapBufferAccessBit.READ_BIT, MapBufferAccessBit.WRITE_BIT, MapBufferAccessBit.MAP_PERSISTENT_BIT, MapBufferAccessBit.MAP_COHERENT_BIT);
-        ssboTemp.clearUint0();
-        ssboTemp.mapPersistent(0, 4096 * 16, MapBufferAccessBit.READ_BIT, MapBufferAccessBit.WRITE_BIT, MapBufferAccessBit.MAP_PERSISTENT_BIT, MapBufferAccessBit.MAP_COHERENT_BIT);
-
-        ssboTemp.bind(0);
-    }
-
-    private int dispatchCount = 0;
-
-    public void setDispatchCount(int count) {
-        dispatchCount = count;
-    }
-
-    public void readAndPrint() {
-        ByteBuffer byteBuffer = ssboTemp.getPersistentMappedBuffer().orElseThrow()
-                .duplicate()
-                .order(ByteOrder.nativeOrder());
-        byteBuffer.position(0);
-
-        KirinoCommonCore.LOGGER.info("---------------------------------");
-
-        for (int i = 0; i < dispatchCount; i++) {
-            float f00 = byteBuffer.getFloat();
-            float f01 = byteBuffer.getFloat();
-            float f02 = byteBuffer.getFloat();
-            float f03 = byteBuffer.getFloat();
-
-            float f10 = byteBuffer.getFloat();
-            float f11 = byteBuffer.getFloat();
-            float f12 = byteBuffer.getFloat();
-            float f13 = byteBuffer.getFloat();
-
-            float f20 = byteBuffer.getFloat();
-            float f21 = byteBuffer.getFloat();
-            float f22 = byteBuffer.getFloat();
-            float f23 = byteBuffer.getFloat();
-
-            float f30 = byteBuffer.getFloat();
-            float f31 = byteBuffer.getFloat();
-            float f32 = byteBuffer.getFloat();
-            float f33 = byteBuffer.getFloat();
-
-            KirinoCommonCore.LOGGER.info("f00 (dirty index): " + (int) f00);
-            KirinoCommonCore.LOGGER.info("f01 (old index count): " + (int) f01);
-            KirinoCommonCore.LOGGER.info("f02 (old vertex count): " + (int) f02);
-            KirinoCommonCore.LOGGER.info("f10 (first index): " + (int) f10);
-            KirinoCommonCore.LOGGER.info("f11 (index count): " + (int) f11);
-            KirinoCommonCore.LOGGER.info("f12 (vertex count): " + (int) f12);
-            KirinoCommonCore.LOGGER.info("f20 (couters 0: vertex): " + (int) f20);
-            KirinoCommonCore.LOGGER.info("f21 (couters 1: index): " + (int) f21);
-            KirinoCommonCore.LOGGER.info("f22 (meshlet block count): " + (int) f22);
-            KirinoCommonCore.LOGGER.info("f30 (chunk pos x): " + (int) f30);
-            KirinoCommonCore.LOGGER.info("f31 (chunk pos y): " + (int) f31);
-            KirinoCommonCore.LOGGER.info("f32 (chun pos z): " + (int) f32);
+            indices = slots.elements();
+            samples = List.copyOf(written);
         }
 
-        KirinoCommonCore.LOGGER.info("---------------------------------");
-    }
-
-    public void readAndPrint2() {
-        ByteBuffer byteBuffer = ssboTemp.getPersistentMappedBuffer().orElseThrow()
-                .duplicate()
-                .order(ByteOrder.nativeOrder());
-        byteBuffer.position(0);
-
-        KirinoCommonCore.LOGGER.info("---------------------------------");
-
-        for (int i = 0; i < dispatchCount; i++) {
-            float f00 = byteBuffer.getFloat();
-            float f01 = byteBuffer.getFloat();
-            float f02 = byteBuffer.getFloat();
-            float f03 = byteBuffer.getFloat();
-
-            float f10 = byteBuffer.getFloat();
-            float f11 = byteBuffer.getFloat();
-            float f12 = byteBuffer.getFloat();
-            float f13 = byteBuffer.getFloat();
-
-            KirinoCommonCore.LOGGER.info("index={} x, y, z: {}, {}, {}; index redirects to {}; vertex index: {}", i, f00, f01, f02, (int) f03, (int) f10);
+        public long frameId() {
+            return frameId;
         }
 
-        KirinoCommonCore.LOGGER.info("---------------------------------");
+        @NonNull
+        public Filter filter() {
+            return filter;
+        }
+
+        public long counter(int index) {
+            return Integer.toUnsignedLong(counters[Preconditions.checkElementIndex(index, COUNTERS)]);
+        }
+
+        public long streams() {
+            return counter(STREAM_COUNTER);
+        }
+
+        public long attempted() {
+            return counter(RECORD_COUNTER);
+        }
+
+        @Nullable
+        public Sample recordAt(int index) {
+            Preconditions.checkElementIndex(index, capacity);
+
+            int offset = Arrays.binarySearch(indices, 0, samples.size(), index);
+            return offset < 0 ? null : samples.get(offset);
+        }
+
+        @NonNull
+        public List<Sample> samples() {
+            return samples;
+        }
+    }
+
+    private static final class Readback {
+
+        private final SSBOView view = new SSBOView(new GLBuffer(true), true);
+        private final GLFence fence = new GLFence();
+        private long frameId;
+        private Filter filter;
+
+        private void release() {
+            try {
+                fence.discard();
+            } finally {
+                view.buffer.disposeManually();
+            }
+        }
+    }
+
+    private final SSBOView trace;
+    private final Readback[] readbacks;
+    private final ByteBuffer data;
+    private final int capacity;
+    private @Nullable Filter recording;
+    private boolean closed;
+    private int first;
+    private int pending;
+    private long frameId;
+
+    public ShaderDebugResource(int capacity) {
+        this(capacity, GLDeviceInfo.captureSnapshot());
+    }
+
+    public ShaderDebugResource(int capacity, @NonNull GLDeviceInfo device) {
+        this(capacity, device, 1);
+    }
+
+    ShaderDebugResource(int capacity, GLDeviceInfo device, int readbackCount) {
+        Preconditions.checkArgument(capacity > 0, "Trace capacity must be positive.");
+        Preconditions.checkArgument(readbackCount > 0, "A trace needs at least one readback buffer.");
+
+        int bytes = Math.addExact(HEADER, Math.multiplyExact(capacity, STRIDE));
+        Preconditions.checkArgument(bytes <= Preconditions.checkNotNull(device).getMaxSsboBlockSize(),
+            "Trace capacity exceeds the storage block limit.");
+
+        this.capacity = capacity;
+        readbacks = new Readback[readbackCount];
+        trace = new SSBOView(new GLBuffer(true), true);
+        trace.allocImmutable(bytes, 0);
+        trace.clearUint0(0, HEADER);
+        for (int i = 0; i < readbacks.length; i++) {
+            readbacks[i] = new Readback();
+            readbacks[i].view.allocImmutable(bytes, 0);
+        }
+        data = MemoryUtil.memAlloc(bytes);
+    }
+
+    public int bufferId() {
+        Preconditions.checkState(!closed, "Trace resource has been closed.");
+
+        return trace.bufferID;
+    }
+
+    public void begin(int tag, int invocation) {
+        begin(null, tag, invocation);
+    }
+
+    public void begin(@Nullable ShaderType stage, int tag, int invocation) {
+        Preconditions.checkState(pending < readbacks.length, "A trace is pending.");
+
+        beginFrame(new Filter(stage, tag, invocation));
+    }
+
+    @Nullable
+    Filter recording() {
+        return recording;
+    }
+
+    void beginFrame(Filter filter) {
+        Preconditions.checkState(!closed && recording == null,
+            "A trace is active or the resource is closed.");
+
+        int stage = filter.stage() == null ? ANY : filter.stage().glValue;
+        data.clear().putInt(capacity).putInt(stage).putInt(filter.tag()).putInt(filter.invocation()).flip();
+        GL42.glMemoryBarrier(GL42.GL_BUFFER_UPDATE_BARRIER_BIT);
+        trace.clearSubData(GL30.GL_RGBA32UI, 0, FILTER_BYTES, GL30.GL_RGBA_INTEGER, GL11.GL_UNSIGNED_INT, data);
+        trace.clearUint0(FILTER_BYTES, data.capacity() - FILTER_BYTES);
+        frameId++;
+        recording = filter;
+    }
+
+    public void end() {
+        Preconditions.checkState(recording != null && !closed,
+            "Begin a trace before ending it.");
+
+        GL42.glMemoryBarrier(GL42.GL_BUFFER_UPDATE_BARRIER_BIT);
+        if (pending < readbacks.length) {
+            var slot = readbacks[(first + pending) % readbacks.length];
+            trace.copyTo(slot.view, 0, 0, data.capacity());
+            slot.fence.begin();
+            slot.frameId = frameId;
+            slot.filter = recording;
+            pending++;
+        }
+
+        trace.clearUint0(0, Integer.BYTES);
+        recording = null;
+    }
+
+    void abort() {
+        if (recording != null && !closed) {
+            GL42.glMemoryBarrier(GL42.GL_BUFFER_UPDATE_BARRIER_BIT);
+            trace.clearUint0(0, Integer.BYTES);
+            recording = null;
+        }
+    }
+
+    public boolean pending() {
+        return pending > 0;
+    }
+
+    @Nullable
+    public Capture poll() {
+        Preconditions.checkState(!closed, "Trace resource has been closed.");
+
+        var slot = readbacks[first];
+        if (!pending() || !slot.fence.ready()) {
+            return null;
+        }
+
+        first = (first + 1) % readbacks.length;
+        pending--;
+        slot.view.downloadBySubData(0, data.clear());
+        return new Capture(slot.frameId, slot.filter, data, capacity);
+    }
+
+    @Override
+    public void close() {
+        if (!closed) {
+            closed = true;
+            pending = 0;
+            recording = null;
+            MemoryUtil.memFree(data);
+            releaseBuffers();
+        }
+    }
+
+    private void releaseBuffers() {
+        for (var slot : readbacks) {
+            if (slot != null) {
+                slot.release();
+            }
+        }
+        trace.buffer.disposeManually();
     }
 }
