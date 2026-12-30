@@ -121,7 +121,7 @@ public class Shader extends GLDisposable {
         GL20.glCompileShader(shaderID);
 
         if (GL20.glGetShaderi(shaderID, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
-            errorLog = GL20.glGetShaderInfoLog(shaderID, 1024);
+            errorLog = GL20.glGetShaderInfoLog(shaderID);
             GL20.glDeleteShader(shaderID);
             shaderID = 0;
             valid = false;

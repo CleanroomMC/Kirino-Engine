@@ -602,13 +602,6 @@ public class ShaderProgram extends GLDisposable {
     }
     //</editor-fold>
 
-    /**
-     * Target-bound path.
-     */
-    private ShaderProgram(@NonNull Shader @NonNull ... shaders) {
-        this(false, shaders);
-    }
-
     @ReflectiveInvocation
     private ShaderProgram(boolean dsa, @NonNull Shader @NonNull ... shaders) {
         Preconditions.checkNotNull(shaders);
@@ -637,7 +630,8 @@ public class ShaderProgram extends GLDisposable {
 
         int status = GL20.glGetProgrami(programID, GL20.GL_LINK_STATUS);
         if (status == GL11.GL_FALSE) {
-            String log = GL20.glGetProgramInfoLog(programID, 1024);
+            String log = GL20.glGetProgramInfoLog(programID);
+            GL20.glDeleteProgram(programID);
             throw new RuntimeException("Shader program link failed: " + log);
         }
 

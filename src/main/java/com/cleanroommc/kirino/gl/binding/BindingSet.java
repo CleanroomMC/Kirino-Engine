@@ -5,11 +5,11 @@ import com.cleanroommc.kirino.gl.binding.BindingPlan.Target;
 import com.google.common.base.Preconditions;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL31;
 import org.lwjgl.opengl.GL42;
 import org.lwjgl.opengl.GL43;
 import org.lwjgl.opengl.GL44;
+import org.lwjgl.system.MemoryStack;
 
 import java.nio.IntBuffer;
 import java.util.Arrays;
@@ -28,16 +28,12 @@ public final class BindingSet {
     private final BindingPlan plan;
     private final Resource[] resources;
     private final Resource[][] applied = new Resource[Target.values().length][];
-    private final IntBuffer batch;
-    private final IntBuffer samplerBatch;
 
     public BindingSet(@NonNull BindingPlan plan) {
         Preconditions.checkNotNull(plan);
 
         this.plan = plan;
         resources = new Resource[plan.size];
-        batch = BufferUtils.createIntBuffer(plan.size);
-        samplerBatch = BufferUtils.createIntBuffer(plan.size);
         for (Target target : Target.values()) {
             applied[target.ordinal()] = new Resource[plan.width(target)];
         }
@@ -119,20 +115,23 @@ public final class BindingSet {
     }
 
     public int apply(int step) {
-        try {
-            return bind(step);
+        int textures = plan.width(Target.TEXTURE);
+        int width = Math.max(textures, Math.max(plan.width(Target.UNIFORM), plan.width(Target.STORAGE)));
+
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer batch = stack.mallocInt(width);
+            IntBuffer samplerBatch = stack.mallocInt(textures);
+            return bind(step, batch, samplerBatch);
         } catch (Throwable failure) {
             reportMutation();
             throw failure;
         }
     }
 
-    private int bind(int step) {
+    private int bind(int step, IntBuffer batch, IntBuffer samplerBatch) {
         Target target = null;
         int start = 0;
         int calls = 0;
-        batch.clear();
-        samplerBatch.clear();
 
         for (Slot slot : plan.step(step)) {
             Target next = slot.key.target();
@@ -149,7 +148,7 @@ public final class BindingSet {
                 }
 
                 if (target != next || unit != start + batch.position()) {
-                    calls += flush(target, start);
+                    calls += flush(target, start, batch, samplerBatch);
                     target = next;
                     start = unit;
                 }
@@ -170,10 +169,10 @@ public final class BindingSet {
             }
         }
 
-        return calls + flush(target, start);
+        return calls + flush(target, start, batch, samplerBatch);
     }
 
-    private int flush(Target target, int start) {
+    private static int flush(Target target, int start, IntBuffer batch, IntBuffer samplerBatch) {
         if (batch.position() == 0) {
             return 0;
         }

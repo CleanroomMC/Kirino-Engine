@@ -38,11 +38,7 @@ public abstract class GLDisposable implements Comparable<GLDisposable> {
     }
 
     /**
-     * Every {@link GLDisposable} resource is guaranteed to be disposed automatically at the end of
-     * the whole program lifetime. Only call <code>disposeManually</code> when you want to dispose it right now.
-     *
-     * <p><b>Warning</b>: You must not access this object anymore after <code>disposeManually</code>, and
-     * there's no system level guards that prevent you to access it.</p>
+     * Deletes this object early in the scope that registered it. No further use is valid.
      */
     public final void disposeManually() {
         GLResourceManager.disposeEarly(this);
