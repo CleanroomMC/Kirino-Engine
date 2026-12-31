@@ -27,11 +27,12 @@ public class GraphicsWorldInstaller implements ModuleInstaller<Graphics> {
         }
 
         GraphicsWorldView view = castGraphics(context);
-
-        checkRuntimeConfig(view.rs());
+        RenderStructure rs = view.rs();
+        boolean validSchedule = !rs.enablePostProcessing || rs.postProcessingSchedule.getSubpassCount() >= 1;
+        Preconditions.checkState(validSchedule, "PostProcessingSchedule subpass count must be greater than 0 when post-processing is enabled.");
 
         // must be enabled at the first
-        if (context.rs().enableKhrDebug) {
+        if (rs.enableKhrDebug) {
             final Logger debugLogger = LogManager.getLogger("Kirino KHRDebug");
             debugLogger.info("Kirino KHRDebug service started.");
             KHRDebug.enable(debugLogger, List.of(
@@ -47,15 +48,11 @@ public class GraphicsWorldInstaller implements ModuleInstaller<Graphics> {
         BuiltinShaderBundleInit.init(view);
         RuntimeShaderBundleInit.init(view);
         McIntegrationBundleInit.init(view);
-        McSceneViewStateInit.init(view);
         RenderExtensionsInit.init(view);
+        FrameBindingsInit.init(view);
+        McSceneViewStateInit.init(view);
 
         init = true;
-    }
-
-    private static void checkRuntimeConfig(RenderStructure rs) {
-        Preconditions.checkState(!rs.enablePostProcessing || (rs.postProcessingSchedule.getSubpassCount() >= 1),
-                "PostProcessingSchedule subpass count must be greater than 0 when post-processing is enabled.");
     }
 
     @Override
