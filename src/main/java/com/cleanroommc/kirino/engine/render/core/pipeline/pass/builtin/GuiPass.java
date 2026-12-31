@@ -30,11 +30,6 @@ public class GuiPass extends Subpass {
     }
 
     @Override
-    protected boolean hintCompileDrawQueue() {
-        return false;
-    }
-
-    @Override
     protected boolean hintSimplifyDrawQueue() {
         return false;
     }

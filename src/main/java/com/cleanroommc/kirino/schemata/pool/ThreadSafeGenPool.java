@@ -1,6 +1,8 @@
 package com.cleanroommc.kirino.schemata.pool;
 
+import com.google.common.base.Preconditions;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -13,44 +15,44 @@ import java.util.concurrent.locks.ReentrantLock;
  * <p><b>Usage: per-frame-object allocation, etc.</b></p>
  */
 public abstract class ThreadSafeGenPool<T> {
+
     private final T[] slots;
-    private final int[] freeIndices;
-    private int freeTop;
-
-    private final boolean[] lent;
     private final Handle<T>[] handles;
-
     private final ReentrantLock lock = new ReentrantLock();
 
-    private long gen;
-
-    private final int capacity;
+    // indices[0..free) are available. Each outstanding handle points back into the remaining suffix.
+    private final int[] indices;
+    private int free;
 
     @SuppressWarnings("unchecked")
     public ThreadSafeGenPool(int capacity) {
-        this.capacity = capacity;
+        Preconditions.checkArgument(capacity >= 0, "Pool capacity must be non-negative.");
+
         slots = (T[]) new Object[capacity];
-        freeIndices = new int[capacity];
-        lent = new boolean[capacity];
         handles = (Handle<T>[]) new Handle[capacity];
+        indices = new int[capacity];
         for (int i = 0; i < capacity; i++) {
-            handles[i] = new Handle<>(this, i);
-            slots[i] = newObject(handles[i]);
-            freeIndices[i] = i;
-            lent[i] = false;
+            indices[i] = i;
+            replace(i);
         }
-        freeTop = capacity - 1;
-        gen = 0;
+        free = capacity;
+    }
+
+    private void replace(int index) {
+        var handle = new Handle<>(this, index);
+        T object = newObject(handle);
+        handles[index] = handle;
+        slots[index] = object;
     }
 
     public int capacity() {
-        return capacity;
+        return slots.length;
     }
 
     public int remainingFree() {
         lock.lock();
         try {
-            return freeTop + 1;
+            return free;
         } finally {
             lock.unlock();
         }
@@ -59,17 +61,9 @@ public abstract class ThreadSafeGenPool<T> {
     public void nextGen() {
         lock.lock();
         try {
-            gen++;
-            freeTop = capacity - 1;
-            for (int i = 0; i < capacity; i++) {
-                if (lent[i]) {
-                    handles[i] = new Handle<>(this, i);
-                    slots[i] = newObject(handles[i]);
-                } else {
-                    handles[i].reset(gen);
-                }
-                lent[i] = false;
-                freeIndices[i] = i;
+            while (free < indices.length) {
+                replace(indices[free]);
+                free++;
             }
         } finally {
             lock.unlock();
@@ -80,49 +74,47 @@ public abstract class ThreadSafeGenPool<T> {
     public T lend() {
         lock.lock();
         try {
-            if (freeTop >= 0) {
-                int index = freeIndices[freeTop--];
-                lent[index] = true;
-                Handle<T> handle = handles[index];
-                handle.reset(gen);
+            if (free > 0) {
+                int index = indices[--free];
+                handles[index].position = free;
                 return slots[index];
             }
         } finally {
             lock.unlock();
         }
-        Handle<T> tempHandle = new Handle<>(null, -1);
-        return newObject(tempHandle);
+        return newObject(new Handle<>(null, -1));
     }
 
     @NonNull
     public abstract T newObject(@NonNull Handle<T> handle);
 
     public static class Handle<T> {
-        private final ThreadSafeGenPool<T> pool;
-        private final int index;
-        private boolean recycled;
-        private long gen;
 
-        public Handle(ThreadSafeGenPool<T> pool, int index) {
+        private final @Nullable ThreadSafeGenPool<T> pool;
+        private final int index;
+        private int position = -1;
+
+        public Handle(@Nullable ThreadSafeGenPool<T> pool, int index) {
             this.pool = pool;
             this.index = index;
         }
 
         public void recycle() {
-            if (!isInPool()) {
+            if (pool == null) {
                 return;
             }
+
             pool.lock.lock();
             try {
-                if (gen != pool.gen) {
+                if (position < 0 || pool.handles[index] != this) {
                     return;
                 }
-                if (recycled) {
-                    return;
-                }
-                recycled = true;
-                pool.lent[index] = false;
-                pool.freeIndices[++pool.freeTop] = index;
+
+                int first = pool.indices[pool.free];
+                pool.indices[position] = first;
+                pool.handles[first].position = position;
+                pool.indices[pool.free++] = index;
+                position = -1;
             } finally {
                 pool.lock.unlock();
             }
@@ -130,11 +122,6 @@ public abstract class ThreadSafeGenPool<T> {
 
         public boolean isInPool() {
             return pool != null && index != -1;
-        }
-
-        private void reset(long gen) {
-            this.gen = gen;
-            recycled = false;
         }
     }
 }

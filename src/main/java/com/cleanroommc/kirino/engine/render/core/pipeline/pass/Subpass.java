@@ -1,15 +1,13 @@
 package com.cleanroommc.kirino.engine.render.core.pipeline.pass;
 
+import com.cleanroommc.anone.lifecycle.MustNotClose;
 import com.cleanroommc.kirino.engine.render.core.camera.Camera;
-import com.cleanroommc.kirino.engine.render.core.pipeline.draw.DrawQueuePolicy;
-import com.cleanroommc.kirino.engine.render.core.pipeline.draw.IndirectDrawBufferGenerator;
-import com.cleanroommc.kirino.engine.render.core.pipeline.draw.cmd.HighLevelDC;
-import com.cleanroommc.kirino.engine.render.core.pipeline.draw.cmd.DrawCommand;
-import com.cleanroommc.kirino.engine.render.core.pipeline.draw.cmd.LowLevelDC;
 import com.cleanroommc.kirino.engine.render.core.pipeline.Renderer;
 import com.cleanroommc.kirino.engine.render.core.pipeline.draw.DrawQueue;
+import com.cleanroommc.kirino.engine.render.core.pipeline.draw.DrawQueuePolicy;
+import com.cleanroommc.kirino.engine.render.core.pipeline.draw.IndirectDrawBufferGenerator;
+import com.cleanroommc.kirino.engine.render.core.pipeline.draw.cmd.LowLevelDC;
 import com.cleanroommc.kirino.engine.render.core.pipeline.state.PipelineStateObject;
-import com.cleanroommc.kirino.engine.render.core.resource.GraphicResourceManager;
 import com.cleanroommc.kirino.engine.resource.ResourceSlot;
 import com.cleanroommc.kirino.engine.resource.ResourceStorage;
 import com.cleanroommc.kirino.engine.semantic.ClaimedScopeHandle;
@@ -36,56 +34,49 @@ public abstract class Subpass {
         this.pso = pso;
     }
 
+    final ShaderProgram program(ResourceStorage storage) {
+        return storage.get(pso.shaderProgram());
+    }
+
     public final void render(
             @NonNull ResourceStorage storage,
             @NonNull KnowledgeRuntime glKnowledge,
             @NonNull DrawQueue drawQueue,
             @Nullable Camera camera,
-            @NonNull GraphicResourceManager graphicResourceManager,
-            @NonNull IndirectDrawBufferGenerator idbGenerator,
+            @MustNotClose @NonNull IndirectDrawBufferGenerator idbGenerator,
             @Nullable Object payload) {
 
         Preconditions.checkNotNull(storage);
         Preconditions.checkNotNull(glKnowledge);
         Preconditions.checkNotNull(drawQueue);
-        Preconditions.checkNotNull(graphicResourceManager);
         Preconditions.checkNotNull(idbGenerator);
 
-        if (hintCompileDrawQueue()) {
-            drawQueue.compile(graphicResourceManager);
-        }
-        DrawQueuePolicy policy = hintDrawQueuePolicy();
-        if (policy != null && policy.allowsReordering()) {
-            drawQueue.sort(policy);
-        }
-        if (hintSimplifyDrawQueue()) {
-            drawQueue.simplify(idbGenerator);
-        }
+        boolean simplify = hintSimplifyDrawQueue();
+        try {
+            var policy = hintDrawQueuePolicy();
+            if (policy != null) {
+                drawQueue.sort(policy);
+            }
+            if (simplify) {
+                drawQueue.simplify(idbGenerator);
+            }
 
-        // this is the pso scope
-        try (ClaimedScopeHandle ignored = storage.get(renderer).bindPipeline(pso, glKnowledge)) {
-            updateShaderProgram(storage, glKnowledge, camera, payload, storage.get(pso.shaderProgram()));
-            execute(storage, glKnowledge, drawQueue, payload);
-        }
-
-        // ensure that everything is cleaned at the end
-        // since there is no constraint that all commands must be consumed
-        DrawCommand item;
-        while ((item = drawQueue.dequeue()) != null) {
-            item.recycle();
+            ShaderProgram program = program(storage);
+            try (var pipeline = storage.get(renderer).bindPipeline(pso, glKnowledge);
+                 var resources = bindResources(storage, program, payload)) {
+                updateShaderProgram(storage, glKnowledge, camera, payload, program);
+                execute(storage, glKnowledge, drawQueue, payload);
+            }
+        } finally {
+            drawQueue.clear();
+            if (simplify) {
+                idbGenerator.reset();
+            }
         }
     }
 
     @Nullable
     public abstract DrawQueuePolicy hintDrawQueuePolicy();
-
-    /**
-     * Whether to run {@link DrawQueue#compile(GraphicResourceManager)} before {@link #execute(ResourceStorage, KnowledgeRuntime, DrawQueue, Object)}.
-     *
-     * @see DrawQueue#compile(GraphicResourceManager)
-     * @return The hint
-     */
-    protected abstract boolean hintCompileDrawQueue();
 
     /**
      * Whether to run {@link DrawQueue#simplify(IndirectDrawBufferGenerator)} before {@link #execute(ResourceStorage, KnowledgeRuntime, DrawQueue, Object)}.
@@ -102,12 +93,22 @@ public abstract class Subpass {
      *
      * @param payload The payload that comes from {@link RenderPass#render(ResourceStorage, KnowledgeRuntime, Camera, SubpassCallback, SubpassScopeProvider, Object[])}
      */
-    protected abstract void updateShaderProgram(
+    protected void updateShaderProgram(
             @NonNull ResourceStorage storage,
             @NonNull KnowledgeRuntime glKnowledge,
             @Nullable Camera camera,
             @Nullable Object payload,
-            @NonNull ShaderProgram shaderProgram);
+            @NonNull ShaderProgram shaderProgram) {
+    }
+
+    @NonNull
+    protected ClaimedScopeHandle bindResources(
+            @NonNull ResourceStorage storage,
+            @NonNull ShaderProgram program,
+            @Nullable Object payload) {
+
+        return storage.get(renderer).bindings().bind(program);
+    }
 
     /**
      * It's intended to consume all {@link LowLevelDC}s here via {@link Renderer}, OR draw your own stuff and apply your own logic.
@@ -117,7 +118,6 @@ public abstract class Subpass {
      *
      * @param drawQueue The queue that stores only <b>low-level</b> draw commands
      * @param payload The payload that comes from {@link RenderPass#render(ResourceStorage, KnowledgeRuntime, Camera, SubpassCallback, SubpassScopeProvider, Object[])}
-     * @implNote Default implementation: <br/><code>while (drawQueue.dequeue() instanceof LowLevelDC command) { ... }</code>
      */
     protected abstract void execute(
             @NonNull ResourceStorage storage,
@@ -126,7 +126,6 @@ public abstract class Subpass {
             @Nullable Object payload);
 
     /**
-     * Enqueue draw commands, {@link LowLevelDC} or {@link HighLevelDC}, here.
      * Use methods like {@link LowLevelDC#acquire()} to build commands manually OR
      * consume commands from elsewhere.
      *

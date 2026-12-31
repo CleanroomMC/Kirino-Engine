@@ -1,228 +1,195 @@
 package com.cleanroommc.kirino.engine.render.core.pipeline;
 
-import com.cleanroommc.kirino.KirinoClientDebug;
+import com.cleanroommc.anone.lifecycle.MustNotClose;
 import com.cleanroommc.kirino.engine.render.core.gl.semantic.GLKnowledgeKeys;
 import com.cleanroommc.kirino.engine.render.core.pipeline.draw.cmd.LowLevelDC;
-import com.cleanroommc.kirino.engine.render.core.pipeline.state.BlendState;
-import com.cleanroommc.kirino.engine.render.core.pipeline.state.DepthState;
 import com.cleanroommc.kirino.engine.render.core.pipeline.state.PipelineStateObject;
-import com.cleanroommc.kirino.engine.render.core.pipeline.state.RasterState;
+import com.cleanroommc.kirino.engine.resource.ResourceSlot;
 import com.cleanroommc.kirino.engine.resource.ResourceStorage;
 import com.cleanroommc.kirino.engine.semantic.ClaimedScopeHandle;
-import com.cleanroommc.kirino.engine.semantic.KnowledgeCheckpoint;
+import com.cleanroommc.kirino.engine.semantic.KnowledgeKey;
 import com.cleanroommc.kirino.engine.semantic.KnowledgeRuntime;
+import com.cleanroommc.kirino.gl.buffer.view.IDBView;
+import com.cleanroommc.kirino.gl.buffer.view.ParameterBufferView;
+import com.cleanroommc.kirino.gl.shader.ShaderProgram;
 import com.cleanroommc.kirino.gl.vao.VAO;
 import com.google.common.base.Preconditions;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.opengl.*;
 
-public final class Renderer {
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class Renderer implements AutoCloseable {
+
+    private static final List<KnowledgeKey<?>> INDIRECT = List.of(GLKnowledgeKeys.IDB, GLKnowledgeKeys.PARAMETER_BUFFER);
 
     private final ResourceStorage resourceStorage;
     private final VAO dummyVao;
+    private final Runnable onDraw;
+    private final Map<PipelineStateObject, PipelineBinding> pipelines = new IdentityHashMap<>();
+    private FrameBindings bindings;
+    private boolean closed;
 
-    public Renderer(@NonNull ResourceStorage resourceStorage, @NonNull VAO dummyVao) {
+    public Renderer(@NonNull ResourceStorage resourceStorage, @NonNull VAO dummyVao, @NonNull Runnable onDraw) {
         Preconditions.checkNotNull(resourceStorage);
         Preconditions.checkNotNull(dummyVao);
+        Preconditions.checkNotNull(onDraw);
 
         this.resourceStorage = resourceStorage;
         this.dummyVao = dummyVao;
+        this.onDraw = onDraw;
     }
 
-    //<editor-fold desc="submit pso">
     /**
-     * @see PipelineStateObject
+     * A successful installation transfers ownership of the bindings to this renderer.
      */
+    public void installBindings(@NonNull FrameBindings bindings) {
+        Preconditions.checkState(!closed, "Renderer has been closed.");
+        Preconditions.checkState(this.bindings == null, "Frame bindings are already installed.");
+        Preconditions.checkNotNull(bindings);
+
+        this.bindings = bindings;
+    }
+
+    @MustNotClose
+    @NonNull
+    public FrameBindings bindings() {
+        Preconditions.checkState(!closed, "Renderer has been closed.");
+        Preconditions.checkNotNull(bindings, "Install frame bindings after linking the programs.");
+
+        return bindings;
+    }
+
+    @Override
+    public void close() {
+        closed = true;
+        pipelines.clear();
+        if (bindings != null) {
+            bindings.close();
+            bindings = null;
+        }
+    }
+
+    @NonNull
+    public ClaimedScopeHandle bindProgram(@NonNull ResourceSlot<ShaderProgram> slot) {
+        Preconditions.checkNotNull(slot);
+
+        return bindings().bind(resourceStorage.get(slot));
+    }
+
     @NonNull
     public ClaimedScopeHandle bindPipeline(
             @NonNull PipelineStateObject pso,
             @NonNull KnowledgeRuntime glKnowledge) {
 
+        Preconditions.checkState(!closed, "Renderer has been closed.");
         Preconditions.checkNotNull(pso);
         Preconditions.checkNotNull(glKnowledge);
 
-        applyBlend(pso.blendState());
-        applyDepth(pso.depthState());
-        applyRaster(pso.rasterState());
-
         int program = resourceStorage.get(pso.shaderProgram()).getProgramID();
+        var pipeline = pipelines.get(pso);
+        if (pipeline == null || pipeline.program != program) {
+            pipeline = new PipelineBinding(pso, program);
+            pipelines.put(pso, pipeline);
+        }
 
-        GL20.glUseProgram(program);
-
-        glKnowledge.commit(cp -> commitPipeline(cp, pso, program));
-
-        return glKnowledge.claim(
-                GLKnowledgeKeys.BLEND,
-                GLKnowledgeKeys.BLEND_FUNC_SRC_RGB,
-                GLKnowledgeKeys.BLEND_FUNC_DST_RGB,
-                GLKnowledgeKeys.BLEND_FUNC_SRC_ALPHA,
-                GLKnowledgeKeys.BLEND_FUNC_DST_ALPHA,
-                GLKnowledgeKeys.BLEND_EQ_RGB,
-                GLKnowledgeKeys.BLEND_EQ_ALPHA,
-                GLKnowledgeKeys.COLOR_MASK_R,
-                GLKnowledgeKeys.COLOR_MASK_G,
-                GLKnowledgeKeys.COLOR_MASK_B,
-                GLKnowledgeKeys.COLOR_MASK_A,
-                GLKnowledgeKeys.DEPTH,
-                GLKnowledgeKeys.DEPTH_FUNC,
-                GLKnowledgeKeys.DEPTH_MASK,
-                GLKnowledgeKeys.CULL,
-                GLKnowledgeKeys.CULL_FACE,
-                GLKnowledgeKeys.FRONT_FACE,
-                GLKnowledgeKeys.POLYGON_MODE_FRONT_N_BACK,
-                GLKnowledgeKeys.POLYGON_OFFSET,
-                GLKnowledgeKeys.POLYGON_OFFSET_FACTOR,
-                GLKnowledgeKeys.POLYGON_OFFSET_UNITS,
-                GLKnowledgeKeys.SHADER_PROGRAM);
+        return pipeline.bind(glKnowledge);
     }
 
-    private static void commitPipeline(KnowledgeCheckpoint cp, PipelineStateObject pso, int program) {
-        commitBlend(cp, pso.blendState());
-        commitDepth(cp, pso.depthState());
-        commitRaster(cp, pso.rasterState());
-
-        cp.know(GLKnowledgeKeys.SHADER_PROGRAM, program);
+    @NonNull
+    public ClaimedScopeHandle bindDrawTarget(int framebuffer, int width, int height) {
+        return FramebufferBinding.draw(bindings().knowledge(), framebuffer, width, height);
     }
 
-    private static void commitBlend(KnowledgeCheckpoint cp, BlendState b) {
-        cp.know(GLKnowledgeKeys.BLEND, b.enabled());
-
-        if (b.separate()) {
-            cp.know(GLKnowledgeKeys.BLEND_FUNC_SRC_RGB, b.srcRGB());
-            cp.know(GLKnowledgeKeys.BLEND_FUNC_DST_RGB, b.dstRGB());
-            cp.know(GLKnowledgeKeys.BLEND_FUNC_SRC_ALPHA, b.srcAlpha());
-            cp.know(GLKnowledgeKeys.BLEND_FUNC_DST_ALPHA, b.dstAlpha());
-        } else {
-            cp.know(GLKnowledgeKeys.BLEND_FUNC_SRC_RGB, b.srcRGB());
-            cp.know(GLKnowledgeKeys.BLEND_FUNC_DST_RGB, b.dstRGB());
-            cp.know(GLKnowledgeKeys.BLEND_FUNC_SRC_ALPHA, b.srcRGB());
-            cp.know(GLKnowledgeKeys.BLEND_FUNC_DST_ALPHA, b.dstRGB());
+    @NonNull
+    public ClaimedScopeHandle bindIndirectCount(int buffer) {
+        var knowledge = bindings().knowledge();
+        boolean bind = !knowledge.matches(GLKnowledgeKeys.IDB, buffer);
+        boolean parameter = !knowledge.matches(GLKnowledgeKeys.PARAMETER_BUFFER, buffer);
+        if (bind || parameter) {
+            knowledge.commit(cp -> cp.know(GLKnowledgeKeys.IDB, buffer).know(GLKnowledgeKeys.PARAMETER_BUFFER, buffer));
         }
-
-        cp.know(GLKnowledgeKeys.BLEND_EQ_RGB, b.eqRGB());
-        cp.know(GLKnowledgeKeys.BLEND_EQ_ALPHA, b.eqAlpha());
-
-        int mask = b.colorWriteMask();
-
-        cp.know(GLKnowledgeKeys.COLOR_MASK_R, (mask & 0b0001) != 0);
-        cp.know(GLKnowledgeKeys.COLOR_MASK_G, (mask & 0b0010) != 0);
-        cp.know(GLKnowledgeKeys.COLOR_MASK_B, (mask & 0b0100) != 0);
-        cp.know(GLKnowledgeKeys.COLOR_MASK_A, (mask & 0b1000) != 0);
+        if (bind) {
+            IDBView.bindRaw(buffer);
+        }
+        if (parameter) {
+            ParameterBufferView.bindRaw(buffer);
+        }
+        return knowledge.claim(INDIRECT);
     }
 
-    private static void commitDepth(KnowledgeCheckpoint cp, DepthState d) {
-        cp.know(GLKnowledgeKeys.DEPTH, d.depthTest());
-        if (d.depthTest()) {
-            cp.know(GLKnowledgeKeys.DEPTH_FUNC, d.depthFunc());
+    private ClaimedScopeHandle bindVao(KnowledgeRuntime knowledge, int vao) {
+        if (!knowledge.matches(GLKnowledgeKeys.VAO, vao)) {
+            knowledge.commit(cp -> cp.know(GLKnowledgeKeys.VAO, vao).unknown(GLKnowledgeKeys.EBO));
+            VAO.bind(vao);
         }
-        cp.know(GLKnowledgeKeys.DEPTH_MASK, d.depthWrite());
+        return knowledge.claim(GLKnowledgeKeys.VAO);
     }
 
-    private static void commitRaster(KnowledgeCheckpoint cp, RasterState r) {
-        cp.know(GLKnowledgeKeys.CULL, r.cullEnable());
-        if (r.cullEnable()) {
-            cp.know(GLKnowledgeKeys.CULL_FACE, r.cullFace());
+    public void multiDrawArraysIndirectCount(int mode, long offset, long countOffset, int maxCount, int stride) {
+        var knowledge = bindings().knowledge();
+        knowledge.requireKnown(GLKnowledgeKeys.IDB);
+        knowledge.requireKnown(GLKnowledgeKeys.PARAMETER_BUFFER);
+        try (var ignored = bindVao(knowledge, dummyVao.vaoID)) {
+            GL46.glMultiDrawArraysIndirectCount(mode, offset, countOffset, maxCount, stride);
         }
-        cp.know(GLKnowledgeKeys.FRONT_FACE, r.frontFace());
-        cp.know(GLKnowledgeKeys.POLYGON_MODE_FRONT_N_BACK, r.polygonMode());
-        cp.know(GLKnowledgeKeys.POLYGON_OFFSET, r.polygonOffset());
-        if (r.polygonOffset()) {
-            cp.know(GLKnowledgeKeys.POLYGON_OFFSET_FACTOR, r.polygonOffsetFactor());
-            cp.know(GLKnowledgeKeys.POLYGON_OFFSET_UNITS, r.polygonOffsetUnits());
-        }
+        onDraw.run();
     }
 
-    private static void applyBlend(BlendState b) {
-        if (!b.enabled()) {
-            GL11.glDisable(GL11.GL_BLEND);
-            return;
-        }
-        GL11.glEnable(GL11.GL_BLEND);
-        if (b.separate()) {
-            GL14.glBlendFuncSeparate(b.srcRGB(), b.dstRGB(), b.srcAlpha(), b.dstAlpha());
-            GL20.glBlendEquationSeparate(b.eqRGB(), b.eqAlpha());
-        } else {
-            GL11.glBlendFunc(b.srcRGB(), b.dstRGB());
-            GL14.glBlendEquation(b.eqRGB());
-        }
-        int mask = b.colorWriteMask();
-        boolean r = (mask & 0b0001) != 0;
-        boolean g = (mask & 0b0010) != 0;
-        boolean _b = (mask & 0b0100) != 0;
-        boolean a = (mask & 0b1000) != 0;
-        GL11.glColorMask(r, g, _b, a);
-    }
-
-    private static void applyDepth(DepthState d) {
-        if (d.depthTest()) {
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthFunc(d.depthFunc());
-        } else {
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-        }
-        GL11.glDepthMask(d.depthWrite());
-    }
-
-    private static void applyRaster(RasterState r) {
-        if (r.cullEnable()) {
-            GL11.glEnable(GL11.GL_CULL_FACE);
-            GL11.glCullFace(r.cullFace());
-        } else {
-            GL11.glDisable(GL11.GL_CULL_FACE);
-        }
-        GL11.glFrontFace(r.frontFace());
-        GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, r.polygonMode());
-        if (r.polygonOffset()) {
-            GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-            GL11.glPolygonOffset(r.polygonOffsetFactor(), r.polygonOffsetUnits());
-        } else {
-            GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
-        }
-    }
-    //</editor-fold>
-
-    /**
-     * Accepts a low-level draw command and submits the corresponding OpenGL command to GPU.
-     * Notice, <code>command</code> with type <code>MULTI_ELEMENTS_INDIRECT_UNIT</code> is an auxiliary command and will be ignored here.
-     * By the way, <code>command</code> will be recycled automatically here.
-     *
-     * @param command The low-level draw command
-     */
-    public void draw(@NonNull LowLevelDC command) {
+    public void draw(@NonNull LowLevelDC command, @NonNull KnowledgeRuntime knowledge) {
         Preconditions.checkNotNull(command);
+        Preconditions.checkNotNull(knowledge);
 
-        if (command.type == LowLevelDC.DrawType.ELEMENTS ||
-                command.type == LowLevelDC.DrawType.ELEMENTS_INSTANCED ||
-                command.type == LowLevelDC.DrawType.MULTI_ELEMENTS_INDIRECT) {
+        try {
+            Preconditions.checkState(!closed, "Renderer has been closed.");
 
-            GL30.glBindVertexArray(command.vao);
-
-            switch (command.type) {
-                case ELEMENTS -> {
-                    GL11.glDrawElements(command.mode, command.indicesCount, command.elementType, command.eboOffset);
-                }
-                case ELEMENTS_INSTANCED -> {
-                    GL31.glDrawElementsInstanced(command.mode, command.indicesCount, command.elementType, command.eboOffset, command.instanceCount);
-                }
-                case MULTI_ELEMENTS_INDIRECT -> {
-                    GL15.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, command.idb);
-                    GL43.glMultiDrawElementsIndirect(command.mode, command.elementType, command.idbOffset, command.instanceCount, command.idbStride);
-                }
+            if (command.type == LowLevelDC.DrawType.MULTI_ELEMENTS_INDIRECT_UNIT) {
+                return;
             }
 
-            KirinoClientDebug.RenderStatsFrame$incrementDrawCalls();
+            try (var ignored = bindVao(knowledge, command.vao)) {
+                switch (command.type) {
+                    case ELEMENTS -> GL32.glDrawElementsBaseVertex(
+                            command.mode,
+                            command.indicesCount,
+                            command.elementType,
+                            command.eboOffset,
+                            command.idBaseVertex);
+                    case ELEMENTS_INSTANCED -> GL31.glDrawElementsInstanced(
+                            command.mode,
+                            command.indicesCount,
+                            command.elementType,
+                            command.eboOffset,
+                            command.instanceCount);
+                    case MULTI_ELEMENTS_INDIRECT -> {
+                        if (!knowledge.matches(GLKnowledgeKeys.IDB, command.idb)) {
+                            knowledge.commit(cp -> cp.know(GLKnowledgeKeys.IDB, command.idb));
+                            IDBView.bindRaw(command.idb);
+                        }
+                        try (var indirect = knowledge.claim(GLKnowledgeKeys.IDB)) {
+                            GL43.glMultiDrawElementsIndirect(
+                                    command.mode,
+                                    command.elementType,
+                                    command.idbOffset,
+                                    command.instanceCount,
+                                    command.idbStride);
+                        }
+                    }
+                    default -> throw new IllegalArgumentException("Unsupported draw command " + command.type);
+                }
+                onDraw.run();
+            }
+        } finally {
+            command.recycle();
         }
-
-        command.recycle();
     }
 
-    /**
-     * Trigger a shader without binding any actual data.
-     */
     public void dummyDraw(int mode, int first, int count) {
-        dummyVao.bind();
-        GL11.glDrawArrays(mode, first, count);
-
-        KirinoClientDebug.RenderStatsFrame$incrementDrawCalls();
+        try (var ignored = bindVao(bindings().knowledge(), dummyVao.vaoID)) {
+            GL11.glDrawArrays(mode, first, count);
+        }
+        onDraw.run();
     }
 }

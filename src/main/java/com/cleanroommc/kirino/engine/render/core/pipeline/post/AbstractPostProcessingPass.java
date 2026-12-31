@@ -1,15 +1,16 @@
 package com.cleanroommc.kirino.engine.render.core.pipeline.post;
 
-import com.cleanroommc.kirino.engine.render.core.camera.Camera;
 import com.cleanroommc.kirino.engine.render.core.pipeline.Renderer;
 import com.cleanroommc.kirino.engine.render.core.pipeline.draw.DrawQueue;
-import com.cleanroommc.kirino.engine.render.core.pipeline.draw.cmd.LowLevelDC;
 import com.cleanroommc.kirino.engine.render.core.pipeline.draw.DrawQueuePolicy;
+import com.cleanroommc.kirino.engine.render.core.pipeline.draw.cmd.LowLevelDC;
 import com.cleanroommc.kirino.engine.render.core.pipeline.pass.Subpass;
 import com.cleanroommc.kirino.engine.render.core.pipeline.state.PipelineStateObject;
 import com.cleanroommc.kirino.engine.resource.ResourceSlot;
 import com.cleanroommc.kirino.engine.resource.ResourceStorage;
+import com.cleanroommc.kirino.engine.semantic.ClaimedScopeHandle;
 import com.cleanroommc.kirino.engine.semantic.KnowledgeRuntime;
+import com.cleanroommc.kirino.gl.binding.BindingPlan;
 import com.cleanroommc.kirino.gl.framebuffer.ColorAttachment2D;
 import com.cleanroommc.kirino.gl.framebuffer.Framebuffer;
 import com.cleanroommc.kirino.gl.shader.ShaderProgram;
@@ -18,11 +19,10 @@ import com.google.common.base.Preconditions;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL20;
 
 public abstract class AbstractPostProcessingPass extends Subpass {
+
+    private static final BindingPlan.Key SCREEN = new BindingPlan.Key(BindingPlan.Target.TEXTURE, "screenTexture");
 
     private final ResourceSlot<VAO> fullscreenTriangleVao;
 
@@ -49,38 +49,24 @@ public abstract class AbstractPostProcessingPass extends Subpass {
     }
 
     @Override
-    protected boolean hintCompileDrawQueue() {
-        return false;
-    }
-
-    @Override
     protected boolean hintSimplifyDrawQueue() {
         return false;
     }
 
-    @SuppressWarnings("DataFlowIssue")
     @Override
-    protected void updateShaderProgram(
+    @NonNull
+    protected ClaimedScopeHandle bindResources(
             @NonNull ResourceStorage storage,
-            @NonNull KnowledgeRuntime glKnowledge,
-            @Nullable Camera camera,
-            @Nullable Object payload,
-            @NonNull ShaderProgram shaderProgram) {
+            @NonNull ShaderProgram program,
+            @Nullable Object payload) {
+
+        Preconditions.checkNotNull(payload);
 
         Framebuffer framebuffer = (Framebuffer) payload;
         ColorAttachment2D colorAttachment = (ColorAttachment2D) framebuffer.getColorAttachment(0);
-
-        int screenTexture = GL20.glGetUniformLocation(shaderProgram.getProgramID(), "screenTexture");
-
-        // test
-        int[] res = new int[1];
-        GL11C.glGetIntegerv(GL13.GL_ACTIVE_TEXTURE, res);
-        int texUnit = res[0];
-
-        GL13.glActiveTexture(GL13.GL_TEXTURE3);
-        colorAttachment.texture2D.bind();
-        GL20.glUniform1i(screenTexture, 3);
-        GL13.glActiveTexture(texUnit);
+        var bindings = storage.get(renderer).bindings();
+        bindings.resources.set(bindings.plan.slot(SCREEN), colorAttachment.texture2D.textureID());
+        return bindings.bind(program);
     }
 
     @Override
@@ -91,8 +77,9 @@ public abstract class AbstractPostProcessingPass extends Subpass {
             @Nullable Object payload) {
 
         Renderer renderer_ = storage.get(renderer);
-        while (drawQueue.dequeue() instanceof LowLevelDC command) {
-            renderer_.draw(command);
+        LowLevelDC command;
+        while ((command = drawQueue.dequeue()) != null) {
+            renderer_.draw(command, glKnowledge);
         }
     }
 

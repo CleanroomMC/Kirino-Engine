@@ -5,7 +5,7 @@ import com.cleanroommc.kirino.config.KirinoConfig;
 import com.cleanroommc.kirino.schemata.pool.ThreadSafeGenPool;
 import org.jspecify.annotations.NonNull;
 
-public final class LowLevelDC implements DrawCommand {
+public final class LowLevelDC {
 
     public enum DrawType {
         ELEMENTS,                    // directly drawable
@@ -15,6 +15,7 @@ public final class LowLevelDC implements DrawCommand {
     }
 
     private final static ThreadSafeGenPool<LowLevelDC> POOL = new ThreadSafeGenPool<>(KirinoConfig.NEEDS_RESTART.lowLevelDrawCommandPoolSize) {
+
         @NonNull
         @Override
         public LowLevelDC newObject(@NonNull Handle<LowLevelDC> handle) {
@@ -86,7 +87,13 @@ public final class LowLevelDC implements DrawCommand {
 
     @CanIgnoreReturnValue
     public LowLevelDC fillElement(int vao, int mode, int indicesCount, int elementType, int eboOffset) {
-        this.type = DrawType.ELEMENTS;
+        return fillElement(vao, mode, indicesCount, elementType, eboOffset, 0);
+    }
+
+    @CanIgnoreReturnValue
+    public LowLevelDC fillElement(int vao, int mode, int indicesCount, int elementType, int eboOffset, int baseVertex) {
+        type = DrawType.ELEMENTS;
+        idBaseVertex = baseVertex;
         this.vao = vao;
         this.mode = mode;
         this.indicesCount = indicesCount;
@@ -96,7 +103,14 @@ public final class LowLevelDC implements DrawCommand {
     }
 
     @CanIgnoreReturnValue
-    public LowLevelDC fillElementInstanced(int vao, int mode, int indicesCount, int elementType, int eboOffset, int instanceCount) {
+    public LowLevelDC fillElementInstanced(
+            int vao,
+            int mode,
+            int indicesCount,
+            int elementType,
+            int eboOffset,
+            int instanceCount) {
+
         this.type = DrawType.ELEMENTS_INSTANCED;
         this.vao = vao;
         this.mode = mode;
@@ -108,7 +122,15 @@ public final class LowLevelDC implements DrawCommand {
     }
 
     @CanIgnoreReturnValue
-    public LowLevelDC fillMultiElementIndirect(int vao, int idb, int mode, int elementType, int idbOffset, int idbStride, int instanceCount) {
+    public LowLevelDC fillMultiElementIndirect(
+            int vao,
+            int idb,
+            int mode,
+            int elementType,
+            int idbOffset,
+            int idbStride,
+            int instanceCount) {
+
         this.type = DrawType.MULTI_ELEMENTS_INDIRECT;
         this.vao = vao;
         this.idb = idb;
@@ -121,7 +143,16 @@ public final class LowLevelDC implements DrawCommand {
     }
 
     @CanIgnoreReturnValue
-    public LowLevelDC fillMultiElementIndirectUnit(int vao, int mode, int elementType, int idIndicesCount, int idInstanceCount, int idEboFirstIndex, int idBaseVertex, int idBaseInstance) {
+    public LowLevelDC fillMultiElementIndirectUnit(
+            int vao,
+            int mode,
+            int elementType,
+            int idIndicesCount,
+            int idInstanceCount,
+            int idEboFirstIndex,
+            int idBaseVertex,
+            int idBaseInstance) {
+
         this.type = DrawType.MULTI_ELEMENTS_INDIRECT_UNIT;
         this.vao = vao;
         this.mode = mode;
