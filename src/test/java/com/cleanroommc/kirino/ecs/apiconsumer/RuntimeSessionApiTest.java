@@ -15,7 +15,7 @@ class RuntimeSessionApiTest {
     @TempDir Path home;
 
     @Test
-    void testSessionResetStaysIsolated() throws Exception {
+    void testResetIsolation() throws Exception {
         CleanECSRuntime parent = RuntimeApiTest.runtime(home);
         CleanECSRuntime scene = parent.newSession();
         CleanECSRuntime sibling = parent.newSession();

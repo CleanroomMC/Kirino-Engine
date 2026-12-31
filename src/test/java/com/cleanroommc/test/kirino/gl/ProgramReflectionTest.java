@@ -20,11 +20,13 @@ public class ProgramReflectionTest {
             #version 460
             layout(local_size_x = 1) in;
             layout(location = 0) uniform float scale;
-            layout(std430, binding = 3) buffer Result {
+            layout(std430, binding = 3) buffer Result
+            {
                 vec4 value;
             };
 
-            void main() {
+            void main()
+            {
                 value = vec4(scale);
             }
             """;

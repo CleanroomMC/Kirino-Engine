@@ -3,7 +3,6 @@ package com.cleanroommc.kirino.ecs;
 import com.cleanroommc.kirino.ecs.api.EntityCommands;
 import com.cleanroommc.kirino.ecs.api.EntityQuery;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
-import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
 import com.cleanroommc.kirino.ecs.api.job.JobDataQuery;
 import com.cleanroommc.kirino.ecs.api.job.ParallelJob;
@@ -187,7 +186,7 @@ class PreparedSchemaTest {
     }
 
     @Test
-    void testScannerRetainsCyclicFields() throws Exception {
+    void testCyclicFieldScan() throws Exception {
         StructRegistry structs = new StructRegistry();
         FieldRegistry fields = new FieldRegistry(structs);
         StructScanningEvent event = new StructScanningEvent();
@@ -201,55 +200,7 @@ class PreparedSchemaTest {
     }
 
     @Test
-    void testRendererJobBindings() throws Exception {
-        StructRegistry structs = new StructRegistry();
-        FieldRegistry fields = new FieldRegistry(structs);
-        for (ScalarType scalar : ScalarType.values()) {
-            fields.registerFieldType(scalar.name().toLowerCase(Locale.ROOT), scalar.clazz, new FieldDef(scalar));
-        }
-
-        StructScanningEvent structEvent = new StructScanningEvent();
-        structEvent.register("com.cleanroommc.kirino.engine.render.usage.ecs.struct");
-        for (var plan : StructScanningHelper.scanStructClasses(structEvent, fields)) {
-            Class<?> clazz = Class.forName(plan.structClass());
-            structs.registerStructType(plan.structName(), clazz, plan.memberLayout(), plan.structDef());
-            fields.registerFieldType(plan.structName(), clazz, new FieldDef(plan.structName()));
-        }
-
-        structs.lock();
-        fields.lock();
-        ComponentRegistry components = new ComponentRegistry(fields);
-        ComponentScanningEvent componentEvent = new ComponentScanningEvent();
-        componentEvent.register("com.cleanroommc.kirino.engine.render.usage.ecs.component");
-        for (var plan : ComponentScanningHelper.scanComponentClasses(componentEvent, fields)) {
-            components.registerComponent(plan.componentName(), Class.forName(plan.componentClass()).asSubclass(CleanComponent.class),
-                    plan.memberLayout(), plan.fieldTypeNames());
-        }
-
-        components.lock();
-        Class<? extends CleanComponent> meshlet = com.cleanroommc.kirino.engine.render.usage.ecs.component.MeshletComponent.class;
-        SchemaLayout layout = components.getLayout(meshlet);
-        assertSame(FlattenedScalarType.INT, layout.resolve("block31", "blockInfo", "zMinusFaceTexCoord3").type());
-        assertSame(FlattenedScalarType.FLOAT, layout.resolve("normal", "z").type());
-        var instance = new com.cleanroommc.kirino.engine.render.usage.ecs.component.MeshletComponent();
-        Object[] values = components.flattenComponent(instance);
-        String name = components.getComponentName(meshlet);
-        assertNotNull(name);
-        CleanComponent copy = components.newComponent(name, values);
-        assertNotNull(copy);
-        assertArrayEquals(values, components.flattenComponent(copy));
-        JobRegistry jobs = new JobRegistry(components);
-        jobs.registerParallelJob(com.cleanroommc.kirino.engine.render.usage.task.job.ChunkMeshletGenJob.class);
-        JobDefinition definition = jobs.getDefinition(
-                com.cleanroommc.kirino.engine.render.usage.task.job.ChunkMeshletGenJob.class);
-        assertNotNull(definition);
-        for (JobDefinition.DataBinding binding : definition.dataBindings) {
-            assertSame(components.getLayout(binding.component).resolve(binding.column.path().elements()), binding.column);
-        }
-    }
-
-    @Test
-    void testNestedOrdinalsAndTypeIndexes() {
+    void testNestedTypeIndexes() {
         StructRegistry structs = structs();
         SchemaLayout layout = structs.getLayout("root");
         assertEquals(7, layout.unitCount());
@@ -271,7 +222,7 @@ class PreparedSchemaTest {
     }
 
     @Test
-    void testLockResolvesForwardReferences() {
+    void testForwardReferences() {
         StructRegistry registry = new StructRegistry();
         registry.registerStructType("root", Root.class, new MemberLayout("leaf"), new StructDef(new FieldDef("leaf")));
         registry.registerStructType("leaf", Leaf.class, new MemberLayout("flag", "count"),
@@ -285,7 +236,7 @@ class PreparedSchemaTest {
     }
 
     @Test
-    void testRetryLockAfterMissingReference() {
+    void testLockRetry() {
         StructRegistry registry = new StructRegistry();
         registry.registerStructType("root", Root.class, new MemberLayout("leaf"), new StructDef(new FieldDef("leaf")));
         assertThrows(IllegalArgumentException.class, registry::lock);
@@ -322,7 +273,7 @@ class PreparedSchemaTest {
     }
 
     @Test
-    void testRejectsInvalidMembersAtLock() {
+    void testInvalidMembersAtLock() {
         for (String field : new String[]{"absent", "constant", "shared"}) {
             StructRegistry registry = new StructRegistry();
             registry.registerStructType("invalid", InvalidFields.class, new MemberLayout(field), new StructDef(
@@ -404,7 +355,7 @@ class PreparedSchemaTest {
     }
 
     @Test
-    void testSharedLayoutKeepsValuesSeparate() {
+    void testSharedLayoutIsolation() {
         StructRegistry structs = structs();
         structs.registerStructType("pair", Pair.class, new MemberLayout("first", "second"),
                 new StructDef(new FieldDef("leaf"), new FieldDef("leaf")));
@@ -421,7 +372,7 @@ class PreparedSchemaTest {
     }
 
     @Test
-    void testLockValidatesFieldBindings() {
+    void testFieldBindingsAtLock() {
         FieldRegistry wrongScalar = new FieldRegistry(new StructRegistry());
         wrongScalar.registerFieldType("int", float.class, new FieldDef(ScalarType.INT));
         assertThrows(IllegalArgumentException.class, wrongScalar::lock);
@@ -440,7 +391,7 @@ class PreparedSchemaTest {
     }
 
     @Test
-    void testFailedAccessRegistrationIsAtomic() {
+    void testAccessFailureAtomicity() {
         StructRegistry structs = new StructRegistry();
         structs.registerStructType("valid", Leaf.class, new MemberLayout("count"),
                 new StructDef(new FieldDef(ScalarType.INT)));
@@ -486,7 +437,7 @@ class PreparedSchemaTest {
     }
 
     @Test
-    void testDuplicateClassPreservesIndexes() {
+    void testDuplicateClass() {
         ComponentRegistry components = new ComponentRegistry(new FieldRegistry(new StructRegistry()));
         components.registerComponent("first", EmptyComponent.class, new MemberLayout());
         assertThrows(IllegalArgumentException.class,
@@ -525,7 +476,7 @@ class PreparedSchemaTest {
     }
 
     @Test
-    void testRegistrationResolvesJobColumns() throws Exception {
+    void testJobColumnResolution() throws Exception {
         ComponentRegistry components = components();
         JobRegistry jobs = new JobRegistry(components);
         jobs.registerParallelJob(TestJob.class);

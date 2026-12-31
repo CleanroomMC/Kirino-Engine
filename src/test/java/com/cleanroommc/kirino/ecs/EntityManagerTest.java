@@ -152,7 +152,7 @@ class EntityManagerTest {
     }
 
     @Test
-    void testCreateDestroyCallbackOrder() {
+    void testLifecycleCallbackOrder() {
         EntityManager entities = new EntityManager(registry());
         List<String> events = new ArrayList<>();
         EntityCreateContext[] create = new EntityCreateContext[1];
@@ -222,7 +222,7 @@ class EntityManagerTest {
     }
 
     @Test
-    void testInvalidCommandsLeaveStateIntact() {
+    void testInvalidCommands() {
         EntityManager entities = new EntityManager(registry());
         assertThrows(IllegalArgumentException.class, () -> entities.createEntity(position(1), position(2)));
         assertThrows(IllegalArgumentException.class, () -> entities.createEntity(new Unknown()));
@@ -239,7 +239,7 @@ class EntityManagerTest {
     }
 
     @Test
-    void testCreateCapturesArrayEntries() {
+    void testCreateArraySnapshot() {
         EntityManager entities = new EntityManager(registry());
         CleanComponent[] values = {position(17)};
         CleanEntityHandle handle = entities.createEntity(values);
@@ -249,7 +249,7 @@ class EntityManagerTest {
     }
 
     @Test
-    void testCallbackFailureStopsReplay() {
+    void testNoCallbackReplay() {
         EntityManager entities = new EntityManager(registry());
         AtomicInteger creates = new AtomicInteger();
         CleanEntityHandle first = entities.createEntity(null, context -> creates.incrementAndGet(), position(1));
@@ -299,7 +299,7 @@ class EntityManagerTest {
     }
 
     @Test
-    void testFailedMigrationKeepsSource() {
+    void testMigrationRollback() {
         ComponentRegistry registry = registry();
         EntityManager entities = new EntityManager(registry, components -> {
             if (components.contains(PositionExtra.class)) {
@@ -367,7 +367,7 @@ class EntityManagerTest {
     }
 
     @Test
-    void testConcurrentCreatesUseUniqueIds() throws Exception {
+    void testConcurrentIds() throws Exception {
         EntityManager entities = new EntityManager(registry());
         try (var executor = Executors.newFixedThreadPool(4)) {
             List<Future<CleanEntityHandle>> results = new ArrayList<>();
@@ -401,7 +401,7 @@ class EntityManagerTest {
     }
 
     @Test
-    void testDestroyAppliesPriorCommands() {
+    void testPreDestroyCommands() {
         EntityManager entities = new EntityManager(registry());
         List<Integer> destroyed = new ArrayList<>();
         CleanEntityHandle handle = entities.createEntity(context -> {
@@ -470,7 +470,7 @@ class EntityManagerTest {
     }
 
     @Test
-    void testImmutableComponentMetadata() {
+    void testMetadataImmutability() {
         EntityManager entities = new EntityManager(registry());
         CleanEntityHandle first = entities.createEntity(position(1), extra(2));
         CleanEntityHandle second = entities.createEntity(extra(3), position(4));
@@ -479,7 +479,7 @@ class EntityManagerTest {
     }
 
     @Test
-    void testHandleEqualityIncludesOwner() {
+    void testHandleOwnerIdentity() {
         EntityManager firstManager = new EntityManager(registry());
         EntityManager secondManager = new EntityManager(registry());
         CleanEntityHandle first = firstManager.createEntity(position(1));

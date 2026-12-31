@@ -19,7 +19,7 @@ class CallbackFieldReadTest {
     }
 
     @Test
-    void testReadsBoxedFieldsWithoutCopies() {
+    void testZeroCopyBoxedReads() {
         FieldRegistry fields = new FieldRegistry(new StructRegistry());
         fields.registerFieldType("int", int.class, new FieldDef(ScalarType.INT));
         fields.lock();

@@ -30,9 +30,15 @@ class DefaultShaderAnalyzerTest {
     void test1() {
         String source = """
                 uniform layout(std140);
-                uniform A { float a; };
+                uniform A
+                {
+                    float a;
+                };
                 layout(column_major) uniform layout(row_major);
-                uniform B { mat2 b; };
+                uniform B
+                {
+                    mat2 b;
+                };
                 buffer layout(std430);
                 in layout(local_size_x = 8);
                 layout(triangle_strip) out layout(max_vertices = 3);
@@ -55,9 +61,18 @@ class DefaultShaderAnalyzerTest {
     @Test
     void test2() {
         String source = """
-                const struct S { float x; } s = S(1.0);
-                struct T { float x; }[2] a[3], b;
-                struct { vec3 pos; }[4] lights;
+                const struct S
+                {
+                    float x;
+                } s = S(1.0);
+                struct T
+                {
+                    float x;
+                }[2] a[3], b;
+                struct
+                {
+                    vec3 pos;
+                }[4] lights;
                 uniform S value;
                 """;
         ShaderMeta meta = analyze(source);
@@ -69,7 +84,7 @@ class DefaultShaderAnalyzerTest {
         assertEquals(List.of("const"), s.qualifiers());
         assertEquals("S(1.0)", s.declarators().getFirst().initializer());
         assertEquals("s = S(1.0)", sourceAt(source, s.declarators().getFirst().span()));
-        assertEquals(source.lines().findFirst().orElseThrow(), sourceAt(source, s.span()));
+        assertEquals("const struct S\n{\n    float x;\n} s = S(1.0);", sourceAt(source, s.span()));
 
         ShaderMeta.StructDeclaration t = meta.structs.get(1);
         assertEquals("2", t.arrayDimensions().getFirst().expression());
@@ -88,17 +103,21 @@ class DefaultShaderAnalyzerTest {
     void test3() {
         String source = """
                 // comment
-                layout(std430, binding = 2) buffer B {
+                layout(std430, binding = 2) buffer B
+                {
                     layout(offset = 16) vec4[2] a[3], b;
                     float tail[];
                 } instances[4]; // comment
                 layout(location = 0) out vec4 color;
-                uniform struct { float x; }[2] values[3];
+                uniform struct
+                {
+                    float x;
+                }[2] values[3];
                 """;
         ShaderMeta meta = analyze(source);
 
         ShaderMeta.InterfaceBlock block = meta.interfaceBlocks.getFirst();
-        assertEquals(new ShaderMeta.SourceSpan(2, 1, 5, 15), block.span());
+        assertEquals(new ShaderMeta.SourceSpan(2, 1, 6, 15), block.span());
         assertTrue(sourceAt(source, block.span()).endsWith("} instances[4];"));
         assertEquals("binding = 2", sourceAt(source, block.layouts().get(1).span()));
         assertEquals("instances[4]", sourceAt(source, block.instance().span()));
@@ -119,13 +138,14 @@ class DefaultShaderAnalyzerTest {
         assertEquals("layout(location = 0) out vec4 color;", sourceAt(source, meta.inputOutputs.getFirst().span()));
 
         ShaderMeta.UniformDeclaration uniform = meta.uniforms.getFirst();
-        assertEquals("uniform struct { float x; }[2] values[3];", sourceAt(source, uniform.span()));
-        assertEquals("struct { float x; }[2]", sourceAt(source, uniform.type().span()));
+        String expectedStruct = "struct\n{\n    float x;\n}";
+        assertEquals("uniform " + expectedStruct + "[2] values[3];", sourceAt(source, uniform.span()));
+        assertEquals(expectedStruct + "[2]", sourceAt(source, uniform.type().span()));
 
         ShaderMeta.StructDeclaration inline = uniform.type().inlineStruct();
         assertNotNull(inline);
         assertNull(inline.name());
-        assertEquals("struct { float x; }", sourceAt(source, inline.span()));
+        assertEquals(expectedStruct, sourceAt(source, inline.span()));
         assertTrue(inline.arrayDimensions().isEmpty());
         assertTrue(inline.declarators().isEmpty());
         assertEquals("float x;", sourceAt(source, inline.members().getFirst().span()));
@@ -133,10 +153,16 @@ class DefaultShaderAnalyzerTest {
 
     @Test
     void test4() {
-        String source = "#version 460\nvoid main() {}\nuniform float x; /* comment */\n";
+        String source = """
+                #version 460
+                void main()
+                {
+                }
+                uniform float x; /* comment */
+                """;
 
         ShaderMeta.UniformDeclaration uniform = analyze(source).uniforms.getFirst();
-        assertEquals(new ShaderMeta.SourceSpan(3, 1, 3, 16), uniform.span());
+        assertEquals(new ShaderMeta.SourceSpan(5, 1, 5, 16), uniform.span());
         assertEquals("uniform float x;", sourceAt(source, uniform.span()));
         assertEquals("float", sourceAt(source, uniform.type().span()));
         assertEquals("x", sourceAt(source, uniform.declarators().getFirst().span()));
@@ -148,7 +174,8 @@ class DefaultShaderAnalyzerTest {
                 const int COUNT = 2, TOTAL = COUNT * 2;
                 shared vec4 tile[COUNT];
                 float scratch;
-                vec4 helper(vec4 value) {
+                vec4 helper(vec4 value)
+                {
                     const int LOCAL_ONLY = 3;
                     return value;
                 }
@@ -200,9 +227,16 @@ class DefaultShaderAnalyzerTest {
                 subroutine vec4 Shade(const in vec3 normal, out vec4 values[2]);
                 subroutine vec4 Other(vec3, out vec4[2]);
                 subroutine void NoArgs(void);
-                layout(index = 3) subroutine(Shade, Other) vec4 shade(const in vec3 normal, out vec4 values[2]) {
-                    struct LocalOnly { float ignored; };
-                    if (true) { values[0] = vec4(normal, 1.0); }
+                layout(index = 3) subroutine(Shade, Other) vec4 shade(const in vec3 normal, out vec4 values[2])
+                {
+                    struct LocalOnly
+                    {
+                        float ignored;
+                    };
+                    if (true)
+                    {
+                        values[0] = vec4(normal, 1.0);
+                    }
                     return values[0];
                 }
                 subroutine uniform Shade selected[2];
@@ -249,6 +283,10 @@ class DefaultShaderAnalyzerTest {
         assertNull(analyzer.analyze("precision highp;", ShaderType.VERTEX));
         assertNull(analyzer.analyze("const int COUNT = ;", ShaderType.VERTEX));
         assertNull(analyzer.analyze("subroutine vec4 Shade(", ShaderType.VERTEX));
-        assertNull(analyzer.analyze("subroutine(Shade) vec4 broken() { return vec4(1.0);", ShaderType.VERTEX));
+        assertNull(analyzer.analyze("""
+                subroutine(Shade) vec4 broken()
+                {
+                    return vec4(1.0);
+                """, ShaderType.VERTEX));
     }
 }

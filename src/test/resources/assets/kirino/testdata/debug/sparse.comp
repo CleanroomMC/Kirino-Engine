@@ -1,0 +1,20 @@
+// @import kirino_debug
+#version 460 core
+
+layout(local_size_x = 1) in;
+
+void main()
+{
+    if (kirino_debug.hasRecord(1u) || kirino_debug.validVec3(kirino_debug.readVec3fRecord(3u))
+        || kirino_debug.validUint(kirino_debug.readVec3fRecordMeta(1u)))
+    {
+        return;
+    }
+    if (kirino_debug.allocBlockSafe(1u, 2u, 4u) != 0u
+        || kirino_debug.validUint(kirino_debug.allocBlockSafe(1u, 3u, 4u)))
+    {
+        return;
+    }
+    kirino_debug.writeVec3fRecordMeta(1u, vec3(1.0), 42u);
+    kirino_debug.writeVec3fRecord(3u, vec3(3.0));
+}

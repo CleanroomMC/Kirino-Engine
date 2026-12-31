@@ -344,7 +344,7 @@ class JobBindingTest {
     }
 
     @Test
-    void testBindsAliasesAndInheritedFields() {
+    void testAliasesAndInheritance() {
         ComponentRegistry components = components();
         JobRegistry jobs = jobs(components);
         List<CountingPool> pools = new ArrayList<>();
@@ -376,7 +376,7 @@ class JobBindingTest {
     }
 
     @Test
-    void testCapturesBindingsBeforeSubmission() {
+    void testBindingSnapshot() {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         ComponentRegistry components = components();
         CountingPool pool = new CountingPool(components, List.of(Value.class));
@@ -419,7 +419,7 @@ class JobBindingTest {
     }
 
     @Test
-    void testRelaunchRefreshesBindings() {
+    void testRelaunchBindings() {
         ComponentRegistry components = components();
         EntityManager entities = new EntityManager(components);
         JobExecutor executor = new JobExecutor(jobs(components));
@@ -449,7 +449,7 @@ class JobBindingTest {
     }
 
     @Test
-    void testBindingFailureKeepsGuards() {
+    void testBindingFailureGuards() {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         ComponentRegistry components = components();
         int[] resolutions = {0};
@@ -485,7 +485,7 @@ class JobBindingTest {
     }
 
     @Test
-    void testLargeWorkloadsAvoidOverflow() {
+    void testWorkloadOverflow() {
         ComponentRegistry components = components();
         EntityManager entities = new EntityManager(components);
         JobRegistry registry = new JobRegistry(components);
@@ -551,7 +551,7 @@ class JobBindingTest {
     }
 
     @Test
-    void testInvalidJobIsNotRegistered() {
+    void testInvalidJob() {
         JobRegistry registry = new JobRegistry(components());
         for (Class<? extends ParallelJob> type : List.of(InvalidPathJob.class,
                 ConflictingAnnotationsJob.class, FinalFieldJob.class, WrongTypeJob.class,

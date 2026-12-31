@@ -121,7 +121,7 @@ class EcsValidationTest {
     }
 
     @Test
-    void testComponentAndFieldConversions() {
+    void testTypeConversions() {
         StructRegistry structs = new StructRegistry();
         FieldRegistry fields = new FieldRegistry(structs);
         fields.registerFieldType("integer", int.class, new FieldDef(ScalarType.INT));

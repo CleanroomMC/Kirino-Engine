@@ -1,0 +1,15 @@
+// @import kirino_debug
+#version 460 core
+
+layout(local_size_x = 1) in;
+
+void main()
+{
+    uint header = kirino_debug.beginVec3Stream();
+    kirino_debug.putVec3(header, vec3(1.0));
+    kirino_debug.putVec3(header, vec3(2.0));
+    kirino_debug.putVec3(header, vec3(3.0));
+    header = kirino_debug.beginVec3Stream();
+    kirino_debug.putVec3(header, vec3(4.0));
+    kirino_debug.putVec3(header, vec3(5.0));
+}

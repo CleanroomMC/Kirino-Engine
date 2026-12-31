@@ -19,27 +19,6 @@ public class TextureAccessorUsageTest {
 
     private static final TextureFormat FORMAT = TextureFormat.R8_UNORM;
 
-    @Test
-    public void testEveryDsaTextureAccessor() {
-        GLTestExtension.assumeInitialized();
-        GLTestExtension.submit(() -> {
-            GLTestExtension.assumeGL46();
-
-            useTexture1D();
-            useTexture1DArray();
-            useTexture2D();
-            useTexture2DArray();
-            useTexture3D();
-            useTextureCubemap();
-            useTextureCubemapArray();
-            useTexture2DMultisample();
-            useTexture2DMultisampleArray();
-            useTextureBuffer();
-
-            assertEquals(GL11.GL_NO_ERROR, GL11.glGetError());
-        }).join();
-    }
-
     private static ByteBuffer filledBytes(int size, int value) {
         ByteBuffer data = BufferUtils.createByteBuffer(size);
         for (int i = 0; i < size; i++) {
@@ -114,7 +93,6 @@ public class TextureAccessorUsageTest {
         assertEquals(9, unsignedByte(downloaded, changedTexel + 1));
         assertEquals(3, unsignedByte(downloaded, changedTexel + 2));
     }
-        // Texture-buffer readback is performed through the attached buffer object.
 
     private static void useTexture2DArray() {
         int width = 4;
@@ -264,10 +242,32 @@ public class TextureAccessorUsageTest {
         GL45.glNamedBufferSubData(backingBuffer.bufferID, Integer.BYTES, replacement);
 
         ByteBuffer downloaded = BufferUtils.createByteBuffer(4 * Integer.BYTES);
+        // Texture-buffer readback is performed through the attached buffer object.
         GL45.glGetNamedBufferSubData(backingBuffer.bufferID, 0, downloaded);
         assertEquals(10, downloaded.getInt(0));
         assertEquals(99, downloaded.getInt(Integer.BYTES));
         assertEquals(30, downloaded.getInt(2 * Integer.BYTES));
         assertEquals(40, downloaded.getInt(3 * Integer.BYTES));
+    }
+
+    @Test
+    public void testEveryDsaTextureAccessor() {
+        GLTestExtension.assumeInitialized();
+        GLTestExtension.submit(() -> {
+            GLTestExtension.assumeGL46();
+
+            useTexture1D();
+            useTexture1DArray();
+            useTexture2D();
+            useTexture2DArray();
+            useTexture3D();
+            useTextureCubemap();
+            useTextureCubemapArray();
+            useTexture2DMultisample();
+            useTexture2DMultisampleArray();
+            useTextureBuffer();
+
+            assertEquals(GL11.GL_NO_ERROR, GL11.glGetError());
+        }).join();
     }
 }

@@ -1,7 +1,6 @@
 package com.cleanroommc.kirino.ecs.apiconsumer;
 
-import com.cleanroommc.common.CleanroomEnvironment;
-import com.cleanroommc.kirino.config.KirinoConfig;
+import com.cleanroommc.kirino.KirinoTestConfig;
 import com.cleanroommc.kirino.ecs.api.CleanECSRuntime;
 import com.cleanroommc.kirino.ecs.api.EntityCommands;
 import com.cleanroommc.kirino.ecs.api.EntityQuery;
@@ -15,20 +14,14 @@ import com.cleanroommc.kirino.ecs.api.job.event.JobRegistrationEvent;
 import com.cleanroommc.kirino.ecs.api.storage.PrimitiveArray;
 import com.cleanroommc.kirino.ecs.api.system.CleanSystem;
 import com.cleanroommc.kirino.ecs.api.world.CleanWorld;
-import com.cleanroommc.kirino.utils.ReflectionUtils;
-import com.google.common.base.Preconditions;
-import net.minecraft.launchwrapper.Launch;
 import net.minecraftforge.fml.common.eventhandler.Event;
 import net.minecraftforge.fml.common.eventhandler.EventBus;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.relauncher.FMLInjectionData;
-import net.minecraftforge.fml.relauncher.Side;
 import org.apache.logging.log4j.LogManager;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.File;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -44,19 +37,7 @@ public class RuntimeApiTest {
     }
 
     public static CleanECSRuntime runtimeWithRegistration(Path home, Object registration) throws Exception {
-        CleanroomEnvironment.setSide(Side.CLIENT);
-        var homeField = Preconditions.checkNotNull(ReflectionUtils.getField(FMLInjectionData.class, "minecraftHome", File.class));
-        File previousHome = (File) homeField.get();
-        File previousLaunch = Launch.minecraftHome;
-        try {
-            homeField.set(home.toFile());
-            Launch.minecraftHome = home.toFile();
-            Class.forName(KirinoConfig.class.getName(), true, KirinoConfig.class.getClassLoader());
-        } finally {
-            homeField.set(previousHome);
-            Launch.minecraftHome = previousLaunch;
-        }
-
+        KirinoTestConfig.initialize(home);
         EventBus events = new EventBus();
         events.register(registration);
         try {
@@ -153,7 +134,7 @@ public class RuntimeApiTest {
     }
 
     @Test
-    void testHandlesStayRuntimeSpecific() throws Exception {
+    void testHandleIsolation() throws Exception {
         CleanECSRuntime first = runtime(home);
         CleanECSRuntime second = runtime(home);
         var firstEntity = first.entityManager.createEntity(new Value());
@@ -170,7 +151,7 @@ public class RuntimeApiTest {
     }
 
     @Test
-    void testSchedulerRejectsForeignManager() throws Exception {
+    void testForeignManager() throws Exception {
         CleanECSRuntime runtime = runtime(home);
         var foreign = (com.cleanroommc.kirino.ecs.api.EntityManager) java.lang.reflect.Proxy.newProxyInstance(
                 RuntimeApiTest.class.getClassLoader(), new Class<?>[]{com.cleanroommc.kirino.ecs.api.EntityManager.class},
@@ -183,7 +164,7 @@ public class RuntimeApiTest {
     }
 
     @Test
-    void testSchedulerRejectsNullInputs() throws Exception {
+    void testNullSchedulerInputs() throws Exception {
         try (CleanECSRuntime runtime = runtime(home)) {
             assertThrows(NullPointerException.class,
                     () -> runtime.jobScheduler.executeParallelJob(null, IncrementJob.class, null, Runnable::run));
@@ -200,7 +181,7 @@ public class RuntimeApiTest {
     }
 
     @Test
-    void testWorldAndFlowRejectNullServices() throws Exception {
+    void testNullServices() throws Exception {
         try (CleanECSRuntime runtime = runtime(home)) {
             assertThrows(NullPointerException.class, () -> new TestWorld(null, runtime.jobScheduler));
             assertThrows(NullPointerException.class, () -> new TestWorld(runtime.entityManager, null));

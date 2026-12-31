@@ -34,7 +34,7 @@ class StructRegistryTest {
     }
 
     @Test
-    void testNameAndClassShareMetadata() {
+    void testNameAndClassLookup() {
         StructRegistry registry = new StructRegistry();
         MemberLayout layout = new MemberLayout("value");
         StructDef definition = new StructDef(new FieldDef(ScalarType.INT));
@@ -156,7 +156,7 @@ class StructRegistryTest {
     }
 
     @Test
-    void testNestedRoundTripAcrossLock() {
+    void testNestedRoundTrip() {
         StructRegistry registry = nestedRegistry();
         Object[] values = {7, 42, 1.5f, -2.0f, 3.25f};
         Root root = (Root) registry.newStruct("root", values);
@@ -184,7 +184,7 @@ class StructRegistryTest {
     }
 
     @Test
-    void testCopiesCacheCountsIndependently() {
+    void testIndependentCopyCaches() {
         StructRegistry registry = nestedRegistry();
         var snapshot = registry.getStructDataMap();
         StructRegistry.Data data = snapshot.get("root");

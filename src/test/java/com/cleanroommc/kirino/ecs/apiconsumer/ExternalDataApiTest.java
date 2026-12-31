@@ -148,7 +148,7 @@ class ExternalDataApiTest {
     }
 
     @Test
-    void testExplicitKeysBindInheritedFields() throws Exception {
+    void testInheritedBindings() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home, NamedJob.class)) {
             var entity = runtime.entityManager.createEntity(new RuntimeApiTest.Value());
             runtime.entityManager.flush();
@@ -163,7 +163,7 @@ class ExternalDataApiTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"missing", "wrongType", "primitiveNull"})
-    void testInvalidInputsFailBeforeQuery(String problem) throws Exception {
+    void testInputValidation(String problem) throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home, NamedJob.class)) {
             var entity = runtime.entityManager.createEntity(new RuntimeApiTest.Value());
             runtime.entityManager.flush();
@@ -194,7 +194,7 @@ class ExternalDataApiTest {
     }
 
     @Test
-    void testNullAndMissingBindingsDiffer() throws Exception {
+    void testNullVsMissing() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home, NullableJob.class)) {
             runtime.entityManager.createEntity(new RuntimeApiTest.Value());
             runtime.entityManager.flush();
@@ -215,7 +215,7 @@ class ExternalDataApiTest {
     }
 
     @Test
-    void testBindingsCaptureValuesBeforeQuery() throws Exception {
+    void testBindingSnapshot() throws Exception {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home, NamedJob.class)) {
             var first = runtime.entityManager.createEntity(new RuntimeApiTest.Value());
@@ -268,7 +268,7 @@ class ExternalDataApiTest {
     }
 
     @Test
-    void testExactPrimitiveBindingTypes() throws Exception {
+    void testPrimitiveTypes() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home, PrimitiveJob.class)) {
             runtime.entityManager.createEntity(new RuntimeApiTest.Value());
             runtime.entityManager.flush();
@@ -282,7 +282,7 @@ class ExternalDataApiTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"b", "s", "i", "l", "f", "d", "flag", "c"})
-    void testNullPrimitivesFailBeforeQuery(String key) throws Exception {
+    void testNullPrimitives(String key) throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home, PrimitiveJob.class)) {
             Map<String, Object> inputs = primitiveInputs();
             inputs.put(PROBE, new Probe());

@@ -187,7 +187,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testWorkerFailureWaitsForPeers() throws Exception {
+    void testDrainOnWorkerFailure() throws Exception {
         CleanECSRuntime runtime = runtimeWithRows();
         QueueExecutor workers = new QueueExecutor();
         RuntimeException first = new IllegalStateException("first worker");
@@ -223,7 +223,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testSystemFailureDrainsTrackedJobs() throws Exception {
+    void testDrainOnSystemFailure() throws Exception {
         CleanECSRuntime runtime = runtimeWithRows();
         QueueExecutor workers = new QueueExecutor();
         IllegalArgumentException primary = new IllegalArgumentException("system");
@@ -258,7 +258,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testPartialRejectionDrainsJobs() throws Exception {
+    void testPartialRejection() throws Exception {
         CleanECSRuntime runtime = runtimeWithRows();
         QueueExecutor workers = new QueueExecutor();
         RejectedExecutionException rejected = new RejectedExecutionException("second worker");
@@ -309,7 +309,7 @@ class FlowExecutionApiTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void testJobObserverCannotMaskFailure(boolean cancel) throws Exception {
+    void testJobObserverIsolation(boolean cancel) throws Exception {
         CleanECSRuntime runtime = runtimeWithRows();
         QueueExecutor workers = new QueueExecutor();
         IllegalStateException actualFailure = new IllegalStateException("actual worker");
@@ -339,7 +339,7 @@ class FlowExecutionApiTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void testFlowObserverCannotSkipExecution(boolean cancel) throws Exception {
+    void testFlowObserverIsolation(boolean cancel) throws Exception {
         CleanECSRuntime runtime = runtimeWithRows();
         QueueExecutor orchestration = new QueueExecutor();
         QueueExecutor workers = new QueueExecutor();
@@ -373,7 +373,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testSharedSingleThreadExecutor() throws Exception {
+    void testSingleThreadExecutor() throws Exception {
         CleanECSRuntime runtime = runtimeWithRows();
         AtomicInteger executed = new AtomicInteger();
         AtomicInteger finished = new AtomicInteger();
@@ -395,7 +395,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testSyncFailureWaitsForJobs() throws Exception {
+    void testDrainOnSyncFailure() throws Exception {
         CleanECSRuntime runtime = runtimeWithRows();
         CountDownLatch entered = new CountDownLatch(2);
         CountDownLatch release = new CountDownLatch(1);
@@ -432,7 +432,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testSharedSystemBlocksReentry() throws Exception {
+    void testSharedSystemReentry() throws Exception {
         CleanECSRuntime runtime = RuntimeApiTest.runtime(home);
         CompletableFuture<Void> task = new CompletableFuture<>();
         AtomicInteger updates = new AtomicInteger();
@@ -454,7 +454,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testRegistrationScopeAndThread() throws Exception {
+    void testRegistrationScope() throws Exception {
         CleanECSRuntime runtime = RuntimeApiTest.runtime(home);
         CompletableFuture<Void> task = new CompletableFuture<>();
         CountDownLatch entered = new CountDownLatch(1);
@@ -487,7 +487,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testStageRejectionWaitsForJobs() throws Exception {
+    void testDrainOnStageRejection() throws Exception {
         CleanECSRuntime runtime = runtimeWithRows();
         QueueExecutor workers = new QueueExecutor();
         AtomicInteger stages = new AtomicInteger();
@@ -520,7 +520,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testCallbackHoldsGuardUntilReturn() throws Exception {
+    void testCallbackGuard() throws Exception {
         CleanECSRuntime runtime = RuntimeApiTest.runtime(home);
         CompletableFuture<Void> task = new CompletableFuture<>();
         TaskSystem system = new TaskSystem((self, entities, scheduler) -> self.register(task));
@@ -542,7 +542,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testCallbackFailureAllowsRetry() throws Exception {
+    void testCallbackFailureRetry() throws Exception {
         CleanECSRuntime runtime = RuntimeApiTest.runtime(home);
         IllegalStateException primary = new IllegalStateException("finish");
         AssertionError secondary = new AssertionError("failure handler");
@@ -568,7 +568,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testCheckedFailureAllowsRetry() throws Exception {
+    void testCheckedFailureRetry() throws Exception {
         CleanECSRuntime runtime = RuntimeApiTest.runtime(home);
         Exception primary = new Exception("checked");
         AtomicInteger updates = new AtomicInteger();
@@ -585,7 +585,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testBuilderSnapshotsFailureCallback() throws Exception {
+    void testFailureCallbackSnapshot() throws Exception {
         CleanECSRuntime runtime = RuntimeApiTest.runtime(home);
         List<String> events = new ArrayList<>();
         TaskSystem system = new TaskSystem((self, entities, scheduler) -> {
@@ -600,7 +600,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testBarrierFailureDrainsOtherWork() throws Exception {
+    void testDrainOnBarrierFailure() throws Exception {
         CleanECSRuntime runtime = runtimeWithRows();
         QueueExecutor workers = new QueueExecutor();
         IllegalStateException primary = new IllegalStateException("barrier");
@@ -628,7 +628,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testNestedFailureRestoresTracking() throws Exception {
+    void testNestedFailureTracking() throws Exception {
         CleanECSRuntime runtime = runtimeWithRows();
         QueueExecutor workers = new QueueExecutor();
         IllegalStateException nestedFailure = new IllegalStateException("nested system");
@@ -659,7 +659,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testInvalidRegistrationKeepsTasks() throws Exception {
+    void testInvalidRegistration() throws Exception {
         CleanECSRuntime runtime = RuntimeApiTest.runtime(home);
         CompletableFuture<Void> task = new CompletableFuture<>();
         TaskSystem system = new TaskSystem((self, entities, scheduler) -> {
@@ -679,7 +679,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testManualWorkBlocksManagedUpdate() throws Exception {
+    void testManualWorkConflict() throws Exception {
         CleanECSRuntime runtime = RuntimeApiTest.runtime(home);
         CompletableFuture<Void> task = new CompletableFuture<>();
         AtomicInteger updates = new AtomicInteger();
@@ -695,7 +695,7 @@ class FlowExecutionApiTest {
     }
 
     @Test
-    void testReentryAfterFailureCallback() throws Exception {
+    void testFailureCallbackReentry() throws Exception {
         CleanECSRuntime runtime = RuntimeApiTest.runtime(home);
         CompletableFuture<Void> task = new CompletableFuture<>();
         AtomicInteger updates = new AtomicInteger();

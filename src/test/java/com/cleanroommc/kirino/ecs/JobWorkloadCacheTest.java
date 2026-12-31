@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class JobWorkloadCacheTest {
 
     @Test
-    void testConcurrentLeasesStayIsolated() {
+    void testConcurrentLeases() {
         JobWorkloadCache cache = new JobWorkloadCache();
         JobWorkload first = cache.acquire();
         first.estimates = new int[]{11, 12};

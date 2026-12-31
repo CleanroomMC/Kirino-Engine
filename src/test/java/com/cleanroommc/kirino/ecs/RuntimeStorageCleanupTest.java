@@ -108,7 +108,7 @@ class RuntimeStorageCleanupTest {
     }
 
     @Test
-    void testFailedCommitDropsStorage() throws Exception {
+    void testFailedCommitCleanup() throws Exception {
         EntityManager manager = manager();
         manager.reserveCapacity(List.of(Value.class), 256);
         List<Integer> destroyed = new ArrayList<>();
@@ -136,7 +136,7 @@ class RuntimeStorageCleanupTest {
     }
 
     @Test
-    void testFailedResetDropsStorage() throws Exception {
+    void testFailedResetCleanup() throws Exception {
         EntityManager manager = manager();
         manager.reserveCapacity(List.of(Value.class), 256);
         var failure = new IllegalStateException();
@@ -150,7 +150,7 @@ class RuntimeStorageCleanupTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void testCleanupReleasesStorageAndCaches(boolean reset) throws Exception {
+    void testStorageAndCacheCleanup(boolean reset) throws Exception {
         CleanComponent[] markers = {new QueryCacheTest.M0(), new QueryCacheTest.M1(), new QueryCacheTest.M2(),
                 new QueryCacheTest.M3(), new QueryCacheTest.M4(), new QueryCacheTest.M5(), new QueryCacheTest.M6()};
         ComponentRegistry registry = new ComponentRegistry(new FieldRegistry(new StructRegistry()));
@@ -210,7 +210,7 @@ class RuntimeStorageCleanupTest {
     }
 
     @Test
-    void testEpochExhaustionClosesRuntime() throws Exception {
+    void testEpochExhaustion() throws Exception {
         EntityManager manager = new EntityManager(new ComponentRegistry(new FieldRegistry(new StructRegistry())));
         var epoch = ReflectionUtils.getFieldHandleByNameIncludingSuperclasses(RuntimeLifecycle.class, "epoch");
         epoch.set(manager.lifecycle, Long.MAX_VALUE);

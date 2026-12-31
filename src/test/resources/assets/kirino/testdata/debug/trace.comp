@@ -1,0 +1,10 @@
+// @import kirino_debug
+#version 460 core
+
+layout(local_size_x = 1) in;
+
+void main()
+{
+    kirino_debug.trace(7u, gl_GlobalInvocationID.x, vec4(1.0, 2.0, 3.0, 4.0));
+    kirino_debug.trace(8u, gl_GlobalInvocationID.x, vec4(0.0));
+}

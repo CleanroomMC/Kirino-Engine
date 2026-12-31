@@ -62,7 +62,7 @@ class SchemaArrayMetadataTest {
     }
 
     @Test
-    void testNestedMetadataArrayIdentity() {
+    void testNestedArrayIdentity() {
         StructRegistry structs = new StructRegistry();
         structs.registerStructType("leaf", Leaf.class, new MemberLayout("value"),
                 new StructDef(new FieldDef(ScalarType.INT)));

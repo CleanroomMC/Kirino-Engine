@@ -10,8 +10,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class EnumFSMTest {
 
+    private enum State {
+        STATE1, STATE2, STATE3;
+    }
+
+    private enum Input {
+        FIRST, SECOND, THIRD;
+    }
+
     @Test
-    void transitionTest() {
+    void testTransition() {
         FiniteStateMachine<State, Input> FSM = FiniteStateMachine.BuilderImpl.<State, Input>enumStateMachine(State.class, Input.class)
                 .addTransition(State.STATE1, Input.SECOND, State.STATE2)
                 .addTransition(State.STATE2, Input.THIRD, State.STATE3)
@@ -39,7 +47,7 @@ public class EnumFSMTest {
     }
 
     @Test
-    void entryCallbackTest() {
+    void testEntryCallback() {
         AtomicReference<Input> tester = new AtomicReference<>();
         FiniteStateMachine.OnEnterStateCallback<State, Input> callback = (_ignored0, input, _ignored1) -> {
             tester.set(input);
@@ -69,7 +77,7 @@ public class EnumFSMTest {
     }
 
     @Test
-    void exitCallbackTest() {
+    void testExitCallback() {
         AtomicReference<Input> tester = new AtomicReference<>();
         FiniteStateMachine.OnExitStateCallback<State, Input> callback = (_ignored0, input, _ignored1) -> {
             tester.set(input);
@@ -99,7 +107,7 @@ public class EnumFSMTest {
     }
 
     @Test
-    void backtrackTest() {
+    void testBacktrack() {
         FiniteStateMachine<State, Input> FSM = FiniteStateMachine.BuilderImpl.
                         <State, Input>enumStateMachine(State.class, Input.class)
                 .addTransition(State.STATE1, Input.SECOND, State.STATE2)
@@ -133,7 +141,7 @@ public class EnumFSMTest {
     }
 
     @Test
-    void rollbackTest() {
+    void testRollback() {
         AtomicReference<Input> tester = new AtomicReference<>();
         FiniteStateMachine.Rollback<State, Input> rollback = (_ignored0, input, _ignored1) -> {
             tester.set(input);
@@ -160,7 +168,7 @@ public class EnumFSMTest {
     }
 
     @Test
-    void errorTest() {
+    void testError() {
         AtomicReference<Input> tester = new AtomicReference<>();
         FiniteStateMachine.ErrorCallback<State, Input> errorCallback = (_ignored0, input) -> tester.set(input);
         FiniteStateMachine<State, Input> FSM = FiniteStateMachine.BuilderImpl.<State, Input>enumStateMachine(State.class, Input.class)
@@ -187,7 +195,7 @@ public class EnumFSMTest {
     }
 
     @Test
-    void validateTest() {
+    void testValidate() {
         assertDoesNotThrow(() -> {
             FiniteStateMachine.BuilderImpl.<State, Input>enumStateMachine(State.class, Input.class)
                     .addTransition(State.STATE1, Input.SECOND, State.STATE2)
@@ -203,13 +211,5 @@ public class EnumFSMTest {
                     .addTransition(State.STATE2, Input.FIRST, State.STATE1)
                     .initialState(State.STATE1).validate();
         });
-    }
-
-    private enum State {
-        STATE1, STATE2, STATE3;
-    }
-
-    private enum Input {
-        FIRST, SECOND, THIRD;
     }
 }

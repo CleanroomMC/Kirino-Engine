@@ -18,8 +18,55 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class Object2ObjectBiMapTest {
 
+    private static <K, V> void assertLockedMutators(
+            Object2ObjectBiMap<K, V> map,
+            K key,
+            V value,
+            K missingKey,
+            V missingValue) {
+
+        List<Runnable> mutations = List.of(
+                () -> map.put(key, value),
+                () -> map.forcePut(key, value),
+                () -> map.putAll(Map.of()),
+                () -> map.remove(missingKey),
+                () -> map.remove(missingKey, missingValue),
+                () -> map.putIfAbsent(key, value),
+                () -> map.replace(missingKey, value),
+                () -> map.replace(missingKey, missingValue, value),
+                () -> map.computeIfAbsent(key, ignored -> fail("Locked map must not call a function")),
+                () -> map.computeIfPresent(missingKey, (k, v) -> fail("Locked map must not call a function")),
+                () -> map.compute(key, (k, v) -> fail("Locked map must not call a function")),
+                () -> map.merge(missingKey, missingValue, (a, b) -> fail("Locked map must not call a function")),
+                () -> map.replaceAll((k, v) -> fail("Locked map must not call a function")),
+                map::clear);
+        for (Runnable mutation : mutations) {
+            assertThrows(UnsupportedOperationException.class, mutation::run);
+        }
+    }
+
+    private record CollisionKey(int id) {
+
+        @Override
+        public int hashCode() {
+            return 1;
+        }
+    }
+
+    private static Object mutate(BiMap<Integer, Integer> map, int operation, Integer key, Integer value) {
+        return switch (operation) {
+            case 0, 1 -> map.put(key, value);
+            case 2 -> map.forcePut(key, value);
+            case 3 -> map.remove(key);
+            case 4 -> map.values().remove(value);
+            case 5 -> map.keySet().remove(key);
+            case 6 -> map.entrySet().remove(new AbstractMap.SimpleEntry<>(key, value));
+            default -> map.putIfAbsent(key, value);
+        };
+    }
+
     @Test
-    void lockThroughInverseFreezesBothDirectionsAndPreservesNulls() {
+    void testInverseLock() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>();
         map.put(null, 1);
         map.put("a", null);
@@ -52,7 +99,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void lockAllMapMutatorsRejectIncludingNoOpsAndCallbacks() {
+    void testLockedMutators() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>(Map.of("a", 1));
         map.lock();
         assertLockedMutators(map, "a", 1, "missing", 2);
@@ -60,35 +107,8 @@ class Object2ObjectBiMapTest {
         assertEquals(Map.of("a", 1), map);
     }
 
-    private static <K, V> void assertLockedMutators(
-            Object2ObjectBiMap<K, V> map,
-            K key,
-            V value,
-            K missingKey,
-            V missingValue) {
-
-        List<Runnable> mutations = List.of(
-                () -> map.put(key, value),
-                () -> map.forcePut(key, value),
-                () -> map.putAll(Map.of()),
-                () -> map.remove(missingKey),
-                () -> map.remove(missingKey, missingValue),
-                () -> map.putIfAbsent(key, value),
-                () -> map.replace(missingKey, value),
-                () -> map.replace(missingKey, missingValue, value),
-                () -> map.computeIfAbsent(key, ignored -> fail("Locked map must not call a function")),
-                () -> map.computeIfPresent(missingKey, (k, v) -> fail("Locked map must not call a function")),
-                () -> map.compute(key, (k, v) -> fail("Locked map must not call a function")),
-                () -> map.merge(missingKey, missingValue, (a, b) -> fail("Locked map must not call a function")),
-                () -> map.replaceAll((k, v) -> fail("Locked map must not call a function")),
-                map::clear);
-        for (Runnable mutation : mutations) {
-            assertThrows(UnsupportedOperationException.class, mutation::run);
-        }
-    }
-
     @Test
-    void lockPreviouslyObtainedViewsAndEntriesCannotModifyMap() {
+    void testLockedViews() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>(Map.of("a", 1, "b", 2));
         Set<String> keys = map.keySet();
         Set<Integer> values = map.values();
@@ -125,7 +145,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void lockDenseIteratorsPreserveEntriesAndRejectMutation() {
+    void testLockedIterators() {
         Object2ObjectBiMap<Integer, Integer> map = new Object2ObjectBiMap<>(0);
         for (int i = 0; i < 256; i++) {
             map.put(i, i + 256);
@@ -154,7 +174,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void lockEmptyMapIsImmutableAndHasEmptyTraversals() {
+    void testLockedEmptyMap() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>(0);
         Set<String> keys = map.keySet();
         map.lock();
@@ -171,7 +191,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void replaceAllCallbackLocksMapCannotModifySnapshot() {
+    void testLockInReplaceAll() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>(Map.of("a", 1));
         assertThrows(UnsupportedOperationException.class, () -> map.replaceAll((key, value) -> {
             map.lock();
@@ -185,7 +205,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void constructorsEmptyAndCopiedMapsHaveExpectedContents() {
+    void testConstructors() {
         Object2ObjectBiMap<String, Integer> empty = new Object2ObjectBiMap<>();
         assertTrue(empty.isEmpty());
         assertEquals(0, empty.size());
@@ -199,7 +219,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void putReplacingKeyUpdatesReverseMapping() {
+    void testReplaceValue() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>(0);
         assertNull(map.put("a", 1));
         assertEquals(1, map.put("a", 1));
@@ -213,7 +233,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void putDuplicateValueRejectsWithoutChangingEitherDirection() {
+    void testDuplicateValue() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>(Map.of("a", 1, "b", 2));
         assertThrows(IllegalArgumentException.class, () -> map.put("c", 1));
         assertThrows(IllegalArgumentException.class, () -> map.put("b", 1));
@@ -222,7 +242,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void forcePutExistingKeyAndValueRemovesDisplacedMapping() {
+    void testForcePut() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>(Map.of("a", 1, "b", 2));
         assertEquals(1, map.forcePut("a", 2));
         assertEquals(Map.of("a", 2), map);
@@ -233,7 +253,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void nullKeysAndValuesPreserveUniquenessAndRemoval() {
+    void testNullKeysAndValues() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>();
         map.put(null, 1);
         map.put("a", null);
@@ -254,7 +274,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void inverseMutationsUpdateOriginal() {
+    void testInverseMutations() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>();
         BiMap<Integer, String> inverse = map.inverse();
         inverse.put(1, "a");
@@ -267,7 +287,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void viewsObtainedBeforeChangesRemainLive() {
+    void testLiveViews() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>();
         Set<String> keys = map.keySet();
         Set<Integer> values = map.values();
@@ -286,7 +306,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void viewRemovalNullMappingsUpdatesBothDirections() {
+    void testNullRemovalViaViews() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>();
         map.put("a", null);
         assertTrue(map.keySet().remove("a"));
@@ -306,7 +326,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void iteratorRemovalAllViewsRemoveEveryMappingWithoutSkipping() {
+    void testIteratorRemoval() {
         for (int view = 0; view < 3; view++) {
             Object2ObjectBiMap<Integer, Integer> map = new Object2ObjectBiMap<>(0);
             for (int i = 0; i < 256; i++) {
@@ -335,7 +355,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void entriesRetainedAcrossIteratorStepsKeepTheirIdentity() {
+    void testEntryIdentity() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>(Map.of("a", 1, "b", 2));
         Iterator<Map.Entry<String, Integer>> iterator = map.entrySet().iterator();
         Map.Entry<String, Integer> first = iterator.next();
@@ -352,7 +372,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void entrySetValueThenIteratorRemoveRemovesUpdatedReverseEntry() {
+    void testRemoveAfterSetValue() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>(Map.of("a", 1));
         Iterator<Map.Entry<String, Integer>> iterator = map.entrySet().iterator();
         iterator.next().setValue(2);
@@ -362,7 +382,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void bulkViewOperationsKeepReverseMappingConsistent() {
+    void testBulkViewMutations() {
         Object2ObjectBiMap<Integer, Integer> map = new Object2ObjectBiMap<>();
         for (int i = 0; i < 100; i++) {
             map.put(i, i + 100);
@@ -378,7 +398,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void defaultMapOperationsPreserveBijection() {
+    void testDefaultMapMethods() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>();
         map.putIfAbsent("a", 1);
         map.computeIfAbsent("b", key -> 2);
@@ -394,7 +414,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void replaceAllSwapsValuesAndRejectsDuplicates() {
+    void testReplaceAllSwaps() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>(Map.of("a", 1, "b", 2));
         map.replaceAll((key, value) -> 3 - value);
         assertEquals(Map.of("a", 2, "b", 1), map);
@@ -407,7 +427,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void nullMappingsNoOpAndConflictingWritesPreserveBothDirections() {
+    void testNullMappingConflicts() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>();
         map.put(null, null);
         assertNull(map.put(null, null));
@@ -429,7 +449,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void forEachWithNullsVisitsEveryMappingInBothDirections() {
+    void testForEachWithNulls() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>();
         map.put(null, 1);
         map.put("a", null);
@@ -448,7 +468,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void replaceAllNullsExceptionsAndLiveViewsPreserveContract() {
+    void testReplaceAllWithNulls() {
         Object2ObjectBiMap<String, Integer> map = new Object2ObjectBiMap<>();
         map.put(null, 1);
         map.put("a", null);
@@ -480,7 +500,7 @@ class Object2ObjectBiMapTest {
     }
 
     @Test
-    void collisionsGrowthAndIteratorRemovalPreserveAllMappings() {
+    void testCollisionAndResize() {
         Object2ObjectBiMap<CollisionKey, CollisionKey> map = new Object2ObjectBiMap<>(0);
         for (int i = 0; i < 256; i++) {
             map.put(new CollisionKey(i), new CollisionKey(i + 256));
@@ -500,16 +520,8 @@ class Object2ObjectBiMapTest {
         }
     }
 
-    private record CollisionKey(int id) {
-
-        @Override
-        public int hashCode() {
-            return 1;
-        }
-    }
-
     @Test
-    void randomizedMutationsMatchGuavaBiMap() {
+    void testGuavaParity() {
         BiMap<Integer, Integer> expected = HashBiMap.create();
         BiMap<Integer, Integer> actual = new Object2ObjectBiMap<>();
         Random random = new Random(458712);
@@ -537,17 +549,5 @@ class Object2ObjectBiMapTest {
             assertEquals(expected.inverse(), actual.inverse());
             assertEquals(expected.hashCode(), actual.hashCode());
         }
-    }
-
-    private static Object mutate(BiMap<Integer, Integer> map, int operation, Integer key, Integer value) {
-        return switch (operation) {
-            case 0, 1 -> map.put(key, value);
-            case 2 -> map.forcePut(key, value);
-            case 3 -> map.remove(key);
-            case 4 -> map.values().remove(value);
-            case 5 -> map.keySet().remove(key);
-            case 6 -> map.entrySet().remove(new AbstractMap.SimpleEntry<>(key, value));
-            default -> map.putIfAbsent(key, value);
-        };
     }
 }

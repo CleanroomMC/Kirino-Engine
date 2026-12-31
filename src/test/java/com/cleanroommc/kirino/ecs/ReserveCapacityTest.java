@@ -52,7 +52,7 @@ class ReserveCapacityTest {
     }
 
     @Test
-    void testBatchAppendsToExistingPool() {
+    void testExistingPoolAppend() {
         EntityManager manager = new EntityManager(registry());
         CleanEntityHandle first = manager.createEntity(payload(0));
         manager.flush();
@@ -96,7 +96,7 @@ class ReserveCapacityTest {
     }
 
     @Test
-    void testSmallAppendsKeepSpareCapacity() {
+    void testSmallAppendHeadroom() {
         HeapArrayArchetypePool pool = new HeapArrayArchetypePool(registry(), List.of(Value.class), 4);
         for (int i = 0; i < 4; i++) {
             pool.addEntity(i, payload(i));
@@ -124,7 +124,7 @@ class ReserveCapacityTest {
     }
 
     @Test
-    void testBatchStopsAtNextCommand() {
+    void testCommandBoundary() {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool pool = new HeapArrayArchetypePool(registry, List.of(Value.class), 1);
         EntityManager manager = new EntityManager(registry, types -> pool);
@@ -139,7 +139,7 @@ class ReserveCapacityTest {
     }
 
     @Test
-    void testBatchStopsAtNextArchetype() {
+    void testArchetypeBoundary() {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool pool = new HeapArrayArchetypePool(registry, List.of(Value.class), 1);
         EntityManager manager = new EntityManager(registry, types ->
@@ -153,7 +153,7 @@ class ReserveCapacityTest {
     }
 
     @Test
-    void testGrowingColumnsPreservesRows() {
+    void testRowsAfterGrowth() {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool pool = new HeapArrayArchetypePool(registry, List.of(Value.class), 4);
         PrimitiveArray values = pool.getArray(Value.class, "value");
@@ -214,7 +214,7 @@ class ReserveCapacityTest {
     }
 
     @Test
-    void testExecutionBlocksReservation() {
+    void testReservationGuard() {
         EntityManager manager = new EntityManager(registry());
         EntityManager.ExecutionScope scope = manager.beginExecution(manager.newQuery());
         try {
@@ -229,7 +229,7 @@ class ReserveCapacityTest {
     }
 
     @Test
-    void testFailedReservationHidesPool() {
+    void testFailedReservation() {
         AtomicBoolean factoryCalled = new AtomicBoolean();
         EntityManager manager = new EntityManager(registry(), components -> {
             factoryCalled.set(true);

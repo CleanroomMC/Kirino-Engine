@@ -38,7 +38,7 @@ class PoolRowsTest {
     }
 
     @Test
-    void testRandomReuseMatchesListModel() {
+    void testRandomRowReuse() {
         int capacity = 127;
         PoolRows rows = new PoolRows(capacity);
         boolean[] live = new boolean[capacity];

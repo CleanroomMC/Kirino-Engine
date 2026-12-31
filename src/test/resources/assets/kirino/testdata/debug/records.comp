@@ -1,0 +1,38 @@
+// @import kirino_debug
+#version 460 core
+
+layout(local_size_x = 1) in;
+
+void main()
+{
+    if (kirino_debug.validFloat(kirino_debug.invalidFloat()) || !kirino_debug.validFloat(0.0)
+        || kirino_debug.validVec3(kirino_debug.invalidVec3()) || !kirino_debug.validVec3(vec3(1.0))
+        || kirino_debug.validVec3(vec3(0.0, kirino_debug.invalidFloat(), 1.0))
+        || kirino_debug.validUint(kirino_debug.count(0xffffffffu))
+        || kirino_debug.validUint(kirino_debug.allocClampSafe(0xffffffffu, 16u))
+        || kirino_debug.validUint(kirino_debug.readVec3fRecordMeta(4u))
+        || kirino_debug.validVec3(kirino_debug.readVec3fRecord(4u))
+        || kirino_debug.writeVec3fRecordMeta(4u, vec3(0.0), 0u))
+    {
+        return;
+    }
+    kirino_debug.allocBlockSafe(2u, 7u, 5u);
+    if (kirino_debug.countClamped(2u, 3u) != 3u || !kirino_debug.resetCounter(2u)
+        || kirino_debug.count(2u) != 0u)
+    {
+        return;
+    }
+    if (kirino_debug.allocBlockSafe(3u, 0xfffffffeu, 0xffffffffu) != 0u
+        || kirino_debug.validUint(kirino_debug.allocBlockSafe(3u, 2u, 0xffffffffu))
+        || kirino_debug.validUint(kirino_debug.alloc(3u))
+        || kirino_debug.resetCounter(0xffffffffu)
+        || !kirino_debug.resetCounter(3u)
+        || kirino_debug.alloc(3u) != 0u)
+    {
+        return;
+    }
+    uint slot = kirino_debug.alloc(1u);
+    kirino_debug.writeVec3fRecordMeta(slot, vec3(1.0), 123u);
+    kirino_debug.writeVec3fRecord(slot, vec3(4.0, 5.0, 6.0));
+    kirino_debug.trace(7u, kirino_debug.readVec3fRecordMeta(slot), vec4(kirino_debug.readVec3fRecord(slot), 1.0));
+}

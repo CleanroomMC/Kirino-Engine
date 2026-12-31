@@ -64,7 +64,7 @@ class EntityPublicAccessTest {
     }
 
     @Test
-    void testPendingChangesAndCommittedReads() {
+    void testPreCommitReads() {
         EntityManager entities = entities();
         CleanEntityHandle handle = entities.createEntity(position(7));
         assertTrue(handle.contains(Position.class));
@@ -86,7 +86,7 @@ class EntityPublicAccessTest {
     }
 
     @Test
-    void testComponentReadsReturnCopies() {
+    void testComponentCopies() {
         EntityManager entities = entities();
         CleanEntityHandle handle = entities.createEntity(position(3));
         entities.flush();
@@ -150,7 +150,7 @@ class EntityPublicAccessTest {
     }
 
     @Test
-    void testActiveExecutionBlocksReads() {
+    void testReadDuringExecution() {
         EntityManager entities = entities();
         CleanEntityHandle handle = entities.createEntity(position(3));
         entities.flush();
@@ -165,7 +165,7 @@ class EntityPublicAccessTest {
     }
 
     @Test
-    void testStaleHandlesCannotReadReusedIds() {
+    void testStaleHandles() {
         EntityManager entities = entities();
         CleanEntityHandle handle = entities.createEntity(position(3));
         entities.flush();
@@ -198,7 +198,7 @@ class EntityPublicAccessTest {
     }
 
     @Test
-    void testCommandsRespectPoolSelection() {
+    void testCommandPoolSelection() {
         EntityManager entities = entities();
         CleanEntityHandle selected = entities.createEntity(position(5));
         CleanEntityHandle excluded = entities.createEntity(extra(7));
@@ -229,7 +229,7 @@ class EntityPublicAccessTest {
     }
 
     @Test
-    void testDeferredCreateCallbackOrder() {
+    void testDeferredCreateOrder() {
         EntityManager entities = entities();
         List<Integer> events = new java.util.ArrayList<>();
         com.cleanroommc.kirino.ecs.api.CleanEntityHandle created;
@@ -315,7 +315,7 @@ class EntityPublicAccessTest {
     }
 
     @Test
-    void testExecutionInternalsStayHidden() throws Exception {
+    void testExecutionVisibility() throws Exception {
         assertThrows(NoSuchMethodException.class, () -> EntityManager.class.getMethod("startQuery", EntityQuery.class));
         assertThrows(NoSuchMethodException.class, () -> EntityManager.class.getMethod("beginExecution", EntityQuery.class));
         for (String name : List.of("startQuery", "beginExecution")) {
@@ -382,7 +382,7 @@ class EntityPublicAccessTest {
     }
 
     @Test
-    void testFailureClearsCallbackContexts() {
+    void testFailedCallbackCleanup() {
         EntityManager creatingEntities = entities();
         EntityCreateContext[] creating = new EntityCreateContext[1];
         RuntimeException createFailure = new IllegalStateException("create failed");

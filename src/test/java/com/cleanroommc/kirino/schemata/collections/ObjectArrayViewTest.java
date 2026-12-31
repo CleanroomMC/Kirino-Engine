@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ObjectArrayViewTest {
 
     @Test
-    void copyOfArrayPreservesTypeAndCopiesInput() {
+    void testCopyOfArray() {
         String[] input = {"first", "second"};
         var list = ObjectArrayView.copyOf(input);
         String[] array = list.elements();
@@ -25,7 +25,7 @@ class ObjectArrayViewTest {
     }
 
     @Test
-    void copyOfCollectionWithFactoryHasExactLengthAndRuntimeArrayType() {
+    void testCopyOfCollection() {
         for (int size : new int[]{0, 1, 2, 3, 16, 128}) {
             List<String> input = new ArrayList<>();
             for (int i = 0; i < size; i++) {
@@ -48,7 +48,7 @@ class ObjectArrayViewTest {
     }
 
     @Test
-    void mutationMethodsIteratorsAndViewsRejectWrites() {
+    void testReadOnlyViews() {
         var list = ObjectArrayView.of("a", "b", "c");
         assertThrows(UnsupportedOperationException.class, () -> list.set(0, "x"));
         assertThrows(UnsupportedOperationException.class, () -> list.add("x"));
@@ -77,7 +77,7 @@ class ObjectArrayViewTest {
     }
 
     @Test
-    void factoriesNullValuesAreRejectedAndCopiesDoNotShareBackingArrays() {
+    void testFactoryValidation() {
         assertThrows(NullPointerException.class, () -> ObjectArrayView.copyOf((String[]) null));
         assertThrows(NullPointerException.class, () -> ObjectArrayView.of("a", null));
         assertThrows(NullPointerException.class, () -> ObjectArrayView.copyOf(Arrays.asList("a", null)));
@@ -91,7 +91,7 @@ class ObjectArrayViewTest {
     }
 
     @Test
-    void backingArrayWritesAreVisibleThroughDerivedViewsAndCopiesRemainIndependent() {
+    void testBackingArrayVisibility() {
         var view = ObjectArrayView.of("first", "second", "third");
         var slice = view.subList(1, 3);
         var reversed = view.reversed();
@@ -111,7 +111,7 @@ class ObjectArrayViewTest {
     }
 
     @Test
-    void getRejectsIndicesOutsideTheFixedArray() {
+    void testIndexBounds() {
         var view = ObjectArrayView.of("value");
 
         assertThrows(IndexOutOfBoundsException.class, () -> view.get(-1));

@@ -16,11 +16,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class TypeRegistryTest {
 
     private static final String SCENE_SOURCE = """
-            struct Light {
+            struct Light
+            {
                 vec3 position;
                 float intensity;
             };
-            struct Scene {
+            struct Scene
+            {
                 Light lights[2];
                 mat2x3 basis;
                 uint flags;

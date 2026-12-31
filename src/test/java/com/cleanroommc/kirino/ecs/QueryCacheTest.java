@@ -161,7 +161,7 @@ class QueryCacheTest {
     }
 
     @Test
-    void testEquivalentQueriesShareResults() {
+    void testEquivalentQueries() {
         Fixture fixture = fixture();
         EntityQuery original = EntityQuery.query().with(M0.class).with(M1.class).without(M2.class);
         ArchetypeDataPool[] first = fixture.manager.selectPools(original);
@@ -182,7 +182,7 @@ class QueryCacheTest {
     }
 
     @Test
-    void testCommitInvalidatesEmptyResult() {
+    void testEmptyResultInvalidation() {
         Fixture fixture = fixture();
         EntityQuery query = EntityQuery.query().with(NewMarker.class);
         ArchetypeDataPool[] before = fixture.manager.selectPools(query);
@@ -201,7 +201,7 @@ class QueryCacheTest {
     }
 
     @Test
-    void testNewPoolInvalidatesCache() {
+    void testNewPoolInvalidation() {
         Fixture fixture = fixture();
         CleanEntityHandle entity = fixture.handles[0];
         EntityQuery query = EntityQuery.query().with(NewMarker.class);
@@ -228,7 +228,7 @@ class QueryCacheTest {
     }
 
     @Test
-    void testCachedQueriesMatchFullScan() {
+    void testFullScanParity() {
         Fixture fixture = fixture();
         for (int required = 0; required < 64; required++) {
             for (int excluded = 0; excluded < 8; excluded++) {
@@ -314,7 +314,7 @@ class QueryCacheTest {
     }
 
     @Test
-    void testKeysDistinguishClassLoaders() throws Exception {
+    void testClassLoaderKeys() throws Exception {
         byte[] bytes;
         try (var input = M0.class.getResourceAsStream("QueryCacheTest$M0.class")) {
             assertNotNull(input);
@@ -330,7 +330,7 @@ class QueryCacheTest {
     }
 
     @Test
-    void testManagersAndGuardsStayIsolated() {
+    void testManagerIsolation() {
         Fixture first = fixture();
         Fixture second = fixture();
         EntityQuery query = EntityQuery.query().with(M0.class);
@@ -357,7 +357,7 @@ class QueryCacheTest {
     }
 
     @Test
-    void testRelaunchRefreshesQuery() {
+    void testQueryOnRelaunch() {
         Fixture fixture = fixture();
         JobRegistry registry = new JobRegistry(fixture.components);
         registry.registerParallelJob(DynamicJob.class);
@@ -377,7 +377,7 @@ class QueryCacheTest {
     }
 
     @Test
-    void testFailedManagerRejectsCacheHits() {
+    void testQueryAfterFailure() {
         Fixture fixture = fixture();
         EntityQuery query = EntityQuery.query().with(M0.class);
         fixture.manager.selectPools(query);
@@ -392,7 +392,7 @@ class QueryCacheTest {
     }
 
     @Test
-    void testConcurrentQueriesDuringChanges() throws Exception {
+    void testConcurrentQueries() throws Exception {
         Fixture fixture = fixture();
         fixture.manager.selectPools(EntityQuery.query().with(M0.class));
         CountDownLatch start = new CountDownLatch(1);

@@ -323,7 +323,11 @@ class ConstantExpressionsTest {
                 const int[2] typedArray = int[2](1, 2);
                 const int uninitialized;
                 const int GLOBAL = 7;
-                void helper() { const int GLOBAL = 99; const int LOCAL = 8; }
+                void helper()
+                {
+                    const int GLOBAL = 99;
+                    const int LOCAL = 8;
+                }
                 const int AFTER = GLOBAL + 1;
                 """);
 

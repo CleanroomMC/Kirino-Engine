@@ -115,7 +115,8 @@ public class GLSLResourceParserTest {
     public void test2() throws Exception {
         ASTTranslationUnit root = parse(
                 """
-                        struct Material {
+                        struct Material
+                        {
                             vec4 baseColor;
                             mat3 tangentFrame;
                             float weights[4];
@@ -146,7 +147,8 @@ public class GLSLResourceParserTest {
         ASTTranslationUnit root = parse(
                 """
                         layout(std140, binding = CAMERA_BINDING, row_major)
-                        uniform CameraBlock {
+                        uniform CameraBlock
+                        {
                             mat4 view;
                             mat4 projection;
                             vec4 frustumPlanes[6];
@@ -174,7 +176,8 @@ public class GLSLResourceParserTest {
     public void test4() throws Exception {
         ASTTranslationUnit root = parse(
                 """
-                        layout(std430, binding = 5) readonly buffer ParticleBuffer {
+                        layout(std430, binding = 5) readonly buffer ParticleBuffer
+                        {
                             uint count;
                             Particle particles[];
                         };
@@ -204,12 +207,17 @@ public class GLSLResourceParserTest {
                         layout(location = 0) in vec3 position;
                         layout(location = 0) out vec4 fragmentColor;
                         const int SAMPLE_COUNT = 4;
-                        void helper() {
-                            struct LocalOnly { int ignored; };
+                        void helper()
+                        {
+                            struct LocalOnly
+                            {
+                                int ignored;
+                            };
                             LocalOnly value;
                         }
                         layout(binding = TEXTURE_BINDING) uniform sampler2D colorTexture;
-                        void main() {
+                        void main()
+                        {
                             fragmentColor = texture(colorTexture, vec2(0.0));
                         }
                         """);
@@ -250,7 +258,8 @@ public class GLSLResourceParserTest {
     public void test8() throws Exception {
         ASTTranslationUnit root = parse(
                 """
-                        struct {
+                        struct
+                        {
                             vec3 pos;
                         } light;
                         """);
@@ -314,7 +323,10 @@ public class GLSLResourceParserTest {
                         layout(std430) buffer layout(row_major);
                         in layout(local_size_x = 8);
                         layout(triangle_strip) out layout(max_vertices = 3);
-                        uniform U { float x; };
+                        uniform U
+                        {
+                            float x;
+                        };
                         """);
 
         List<ASTGlobalLayoutDeclaration> defaults = directChildren(root, ASTGlobalLayoutDeclaration.class);
@@ -334,9 +346,18 @@ public class GLSLResourceParserTest {
     public void test12() throws Exception {
         ASTTranslationUnit root = parse(
                 """
-                        const struct S { float x; } s = S(1.0);
-                        struct T { float x; }[2] a[3], b;
-                        struct { vec3 position; }[4] lights;
+                        const struct S
+                        {
+                            float x;
+                        } s = S(1.0);
+                        struct T
+                        {
+                            float x;
+                        }[2] a[3], b;
+                        struct
+                        {
+                            vec3 position;
+                        }[4] lights;
                         uniform S value;
                         """);
 

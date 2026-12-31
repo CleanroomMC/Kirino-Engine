@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class TableFSMTest {
 
     @Test
-    void transitionTest() {
+    void testTransition() {
         FiniteStateMachine<String, Integer> FSM = FiniteStateMachine.BuilderImpl.<String, Integer>tableStateMachine()
                 .addTransition("state1", 2, "state2")
                 .addTransition("state2", 1, "state1")
@@ -39,7 +39,7 @@ public class TableFSMTest {
     }
 
     @Test
-    void entryCallbackTest() {
+    void testEntryCallback() {
         AtomicInteger tester = new AtomicInteger(0);
         FiniteStateMachine.OnEnterStateCallback<String, Integer> callback = (currState, input, nextState) -> {
             tester.set(input);
@@ -69,7 +69,7 @@ public class TableFSMTest {
     }
 
     @Test
-    void exitCallbackTest() {
+    void testExitCallback() {
         AtomicInteger tester = new AtomicInteger(0);
         FiniteStateMachine.OnExitStateCallback<String, Integer> callback = (currState, input, nextState) -> {
             tester.set(input);
@@ -99,7 +99,7 @@ public class TableFSMTest {
     }
 
     @Test
-    void backtrackTest() {
+    void testBacktrack() {
         FiniteStateMachine<String, Integer> FSM = FiniteStateMachine.BuilderImpl.<String, Integer>tableStateMachine()
                 .addTransition("state1", 2, "state2")
                 .addTransition("state2", 1, "state1")
@@ -125,7 +125,7 @@ public class TableFSMTest {
     }
 
     @Test
-    void rollbackTest() {
+    void testRollback() {
         AtomicInteger tester = new AtomicInteger(0);
         FiniteStateMachine.Rollback<String, Integer> rollback = (prevState, input, currState) -> {
             tester.set(input);
@@ -152,7 +152,7 @@ public class TableFSMTest {
     }
 
     @Test
-    void errorTest() {
+    void testError() {
         AtomicInteger tester = new AtomicInteger(0);
         FiniteStateMachine.ErrorCallback<String, Integer> errorCallback = (state, input) -> tester.set(input);
         FiniteStateMachine<String, Integer> FSM = FiniteStateMachine.BuilderImpl.<String, Integer>tableStateMachine()
@@ -177,7 +177,7 @@ public class TableFSMTest {
     }
 
     @Test
-    void validateTest() {
+    void testValidate() {
         assertDoesNotThrow(() -> {
             FiniteStateMachine.BuilderImpl.<String, Integer>tableStateMachine()
                     .addTransition("state1", 2, "state2")

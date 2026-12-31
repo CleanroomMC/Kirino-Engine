@@ -141,7 +141,7 @@ class DirectStorageTest {
     }
 
     @Test
-    void testScalarTransferAtNonzeroRows() {
+    void testNonzeroRowTransfer() {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool pool = new HeapArrayArchetypePool(registry, List.of(All.class), 2);
         for (int i = 0; i < 2; i++) {
@@ -193,7 +193,7 @@ class DirectStorageTest {
     }
 
     @Test
-    void testNestedValuesStayIndependent() {
+    void testNestedValueIsolation() {
         StructRegistry structs = new StructRegistry();
         structs.registerStructType("child", Child.class, new MemberLayout("id", "position"),
                 new StructDef(new FieldDef(ScalarType.INT), new FieldDef(ScalarType.VEC3)));
@@ -233,7 +233,7 @@ class DirectStorageTest {
     }
 
     @Test
-    void testRowRemovalPreservesLiveData() {
+    void testRowRemoval() {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool pool = new HeapArrayArchetypePool(registry, List.of(All.class), 0);
         for (int i = 0; i < 6; i++) {
@@ -263,7 +263,7 @@ class DirectStorageTest {
     }
 
     @Test
-    void testInvalidInsertPreservesRows() {
+    void testInvalidInsert() {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool pool = new HeapArrayArchetypePool(registry, List.of(All.class), 1);
         assertThrows(IllegalArgumentException.class, () -> pool.addEntity(1, new CleanComponent[0]));
@@ -274,7 +274,7 @@ class DirectStorageTest {
     }
 
     @Test
-    void testInsertDoesNotRetainInputArray() {
+    void testInsertArrayOwnership() {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool pool = new HeapArrayArchetypePool(registry, List.of(All.class), 2);
         All first = (All) registry.newComponent("all", values(1));
@@ -341,7 +341,7 @@ class DirectStorageTest {
     }
 
     @Test
-    void testScalarOrderAndTypeChecks() {
+    void testScalarOrderAndTypes() {
         assertNull(ScalarType.INT.newScalar(1L));
         assertNull(ScalarType.VEC3.newScalar(1f, 2f));
         assertNull(ScalarType.VEC3.newScalar(1f, "wrong", 3f));

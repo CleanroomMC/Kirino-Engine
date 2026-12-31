@@ -1,0 +1,22 @@
+// @import kirino_debug
+#version 460 core
+
+layout(local_size_x = 1) in;
+
+void main()
+{
+    uint header = kirino_debug.beginVec3Stream();
+    if (kirino_debug.validUint(kirino_debug.allocClampSafe(2u, 29u)))
+    {
+        kirino_debug.alloc(5u);
+    }
+    if (kirino_debug.validUint(kirino_debug.allocSafe(3u, 31u)))
+    {
+        kirino_debug.alloc(6u);
+    }
+    if (kirino_debug.validUint(kirino_debug.allocBlockSafe(4u, 2u, 35u)))
+    {
+        kirino_debug.alloc(7u);
+    }
+    kirino_debug.putVec3(header, vec3(float(gl_GlobalInvocationID.x), 0.0, 0.0));
+}

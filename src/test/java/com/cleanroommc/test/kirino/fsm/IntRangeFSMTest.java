@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class IntRangeFSMTest {
 
     @Test
-    void transitionTest() {
+    void testTransition() {
         FiniteStateMachine<Integer, Integer> FSM = FiniteStateMachine.BuilderImpl.intRangeStateMachine(1, 3, 4, 6)
                 .addTransition(1, 5, 2)
                 .addTransition(2, 4, 1)
@@ -39,7 +39,7 @@ public class IntRangeFSMTest {
     }
 
     @Test
-    void entryCallbackTest() {
+    void testEntryCallback() {
         AtomicInteger tester = new AtomicInteger(0);
         FiniteStateMachine.OnEnterStateCallback<Integer, Integer> callback = (_ignored0, input, _ignored1) -> tester.set(input);
         FiniteStateMachine<Integer, Integer> FSM = FiniteStateMachine.BuilderImpl.intRangeStateMachine(1, 3,
@@ -67,7 +67,7 @@ public class IntRangeFSMTest {
     }
 
     @Test
-    void exitCallbackTest() {
+    void testExitCallback() {
         AtomicInteger tester = new AtomicInteger(0);
         FiniteStateMachine.OnExitStateCallback<Integer, Integer> callback = (_ignored0, input, _ignored1) -> tester.set(input);
         FiniteStateMachine<Integer, Integer> FSM = FiniteStateMachine.BuilderImpl.intRangeStateMachine(1, 3,
@@ -95,7 +95,7 @@ public class IntRangeFSMTest {
     }
 
     @Test
-    void backtrackTest() {
+    void testBacktrack() {
         FiniteStateMachine<Integer, Integer> FSM = FiniteStateMachine.BuilderImpl.intRangeStateMachine(1, 3,
                         4, 6).addTransition(1, 5, 2)
                 .addTransition(2, 4, 1)
@@ -121,7 +121,7 @@ public class IntRangeFSMTest {
     }
 
     @Test
-    void rollbackTest() {
+    void testRollback() {
         AtomicInteger tester = new AtomicInteger(0);
         FiniteStateMachine.Rollback<Integer, Integer> rollback = (_ignored0, input, _ignored1) -> tester.set(input);
         FiniteStateMachine<Integer, Integer> FSM = FiniteStateMachine.BuilderImpl.intRangeStateMachine(1, 3,
@@ -147,7 +147,7 @@ public class IntRangeFSMTest {
     }
 
     @Test
-    void errorTest() {
+    void testError() {
         AtomicInteger tester = new AtomicInteger(0);
         FiniteStateMachine.ErrorCallback<Integer, Integer> errorCallback = (state, input) -> tester.set(input);
         FiniteStateMachine<Integer, Integer> FSM = FiniteStateMachine.BuilderImpl.intRangeStateMachine(1, 3,
@@ -171,7 +171,7 @@ public class IntRangeFSMTest {
     }
 
     @Test
-    void validateTest() {
+    void testValidate() {
         assertDoesNotThrow(() -> {
             FiniteStateMachine.BuilderImpl.intRangeStateMachine(1, 3, 4, 6)
                     .addTransition(1, 5, 2)

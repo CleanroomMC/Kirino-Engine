@@ -169,7 +169,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testCloseDestroysCommittedEntities() throws Exception {
+    void testDestroyOnClose() throws Exception {
         CleanECSRuntime runtime = runtime();
         AtomicInteger creates = new AtomicInteger();
         AtomicInteger destroys = new AtomicInteger();
@@ -196,7 +196,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testResetInvalidatesHandlesAndFlows() throws Exception {
+    void testResetInvalidation() throws Exception {
         CleanECSRuntime runtime = runtime();
         var old = runtime.entityManager.createEntity(value(1));
         runtime.entityManager.flush();
@@ -227,7 +227,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testQuiesceWaitsForWriters() throws Exception {
+    void testQuiesceWriters() throws Exception {
         CleanECSRuntime runtime = runtime();
         QueueExecutor workers = new QueueExecutor();
         AtomicInteger destroys = new AtomicInteger();
@@ -290,7 +290,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testQuiesceWaitsForSystemWork() throws Exception {
+    void testQuiesceSystemWork() throws Exception {
         CleanECSRuntime runtime = runtime();
         CompletableFuture<Void> external = new CompletableFuture<>();
         AtomicInteger failures = new AtomicInteger();
@@ -311,7 +311,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testCloseDestroysOnCallingThread() throws Exception {
+    void testCloseOnCallerThread() throws Exception {
         CleanECSRuntime runtime = runtime();
         CountDownLatch entered = new CountDownLatch(2);
         CountDownLatch release = new CountDownLatch(1);
@@ -357,7 +357,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testExecutionBlocksCloseAndReset() throws Exception {
+    void testExecutionGuard() throws Exception {
         CleanECSRuntime runtime = runtime();
         rows(runtime);
         Probe probe = new Probe();
@@ -377,7 +377,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testCommitBlocksLifecycleChanges() throws Exception {
+    void testCommitGuard() throws Exception {
         CleanECSRuntime runtime = runtime();
         runtime.entityManager.createEntity(null, context -> {
             assertThrows(IllegalStateException.class, runtime::quiesce);
@@ -442,7 +442,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testJobCanCloseWhileQuiescing() throws Exception {
+    void testCloseWhileQuiescing() throws Exception {
         CleanECSRuntime runtime = runtime();
         rows(runtime);
         QueueExecutor workers = new QueueExecutor();
@@ -456,7 +456,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testJobObserverCanCloseRuntime() throws Exception {
+    void testJobObserverClose() throws Exception {
         CleanECSRuntime runtime = runtime();
         rows(runtime);
         QueueExecutor queue = new QueueExecutor();
@@ -467,7 +467,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testFlowObserverCanCloseRuntime() throws Exception {
+    void testFlowObserverClose() throws Exception {
         CleanECSRuntime runtime = runtime();
         QueueExecutor queue = new QueueExecutor();
         var result = flow(runtime, new System(() -> {
@@ -478,7 +478,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testCleanupAggregatesFailures() throws Exception {
+    void testCleanupFailures() throws Exception {
         CleanECSRuntime runtime = runtime();
         IllegalStateException first = new IllegalStateException("first cleanup");
         AssertionError second = new AssertionError("second cleanup");
@@ -501,7 +501,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testResetReportsJobFailures() throws Exception {
+    void testJobFailureOnReset() throws Exception {
         CleanECSRuntime runtime = runtime();
         rows(runtime);
         QueueExecutor workers = new QueueExecutor();
@@ -546,7 +546,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testFailedResetClosesRuntime() throws Exception {
+    void testFailedReset() throws Exception {
         CleanECSRuntime runtime = runtime();
         runtime.entityManager.createEntity(context -> {
             throw new IllegalStateException("cleanup");
@@ -558,7 +558,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testResetSkipsFailedDestroyCallback() throws Exception {
+    void testNoDestroyRetry() throws Exception {
         CleanECSRuntime runtime = runtime();
         AtomicInteger calls = new AtomicInteger();
         var handle = runtime.entityManager.createEntity(context -> {
@@ -576,7 +576,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testNestedFlowCannotCloseOuter() throws Exception {
+    void testNestedFlowClose() throws Exception {
         CleanECSRuntime outer = runtime();
         CleanECSRuntime inner = runtime();
         var innerFlow = flow(inner, new System(() -> {
@@ -592,7 +592,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testAggregatesJobAndFlowFailures() throws Exception {
+    void testJobAndFlowFailures() throws Exception {
         CleanECSRuntime runtime = runtime();
         rows(runtime);
         QueueExecutor workers = new QueueExecutor();
@@ -617,7 +617,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testPartialRejectionDrainsTasks() throws Exception {
+    void testPartialRejection() throws Exception {
         CleanECSRuntime runtime = runtime();
         rows(runtime);
         QueueExecutor queue = new QueueExecutor();
@@ -639,7 +639,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testFlowRejectionReleasesAdmission() throws Exception {
+    void testFlowRejection() throws Exception {
         CleanECSRuntime runtime = runtime();
         var graph = flow(runtime, new System(() -> {
         }));
@@ -661,7 +661,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testQuiesceWaitsForPreparation() throws Exception {
+    void testQuiescePreparation() throws Exception {
         CleanECSRuntime runtime = runtime();
         CountDownLatch queryEntered = new CountDownLatch(1);
         CountDownLatch releaseQuery = new CountDownLatch(1);
@@ -694,7 +694,7 @@ class RuntimeLifecycleApiTest {
     }
 
     @Test
-    void testConcurrentCloseCleansUpOnce() throws Exception {
+    void testConcurrentClose() throws Exception {
         CleanECSRuntime runtime = runtime();
         rows(runtime);
         QueueExecutor workers = new QueueExecutor();

@@ -63,7 +63,7 @@ class CallbackFieldApiTest {
     }
 
     @Test
-    void testFieldReadsMatchCommittedValues() throws Exception {
+    void testCommittedFieldReads() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             AtomicInteger calls = new AtomicInteger();
             Values input = value(713);
@@ -96,7 +96,7 @@ class CallbackFieldApiTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"destroy", "reset", "close"})
-    void testReadsFollowCommitOrder(String operation) throws Exception {
+    void testCommitReadOrder(String operation) throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             List<Integer> values = new ArrayList<>();
             Thread caller = Thread.currentThread();
@@ -124,7 +124,7 @@ class CallbackFieldApiTest {
     }
 
     @Test
-    void testReadsTrackMigrationAndReuse() throws Exception {
+    void testReadsAfterMigration() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             List<Integer> destroyed = new ArrayList<>();
             var unrelated = runtime.entityManager.createEntity(new RuntimeApiTest.Value());
@@ -150,7 +150,7 @@ class CallbackFieldApiTest {
     }
 
     @Test
-    void testResetReadsCommittedJobWrites() throws Exception {
+    void testJobWritesOnReset() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             AtomicInteger result = new AtomicInteger();
             var entity = runtime.entityManager.createEntity(context -> result.set(context.getInt(RuntimeApiTest.Value.class, "value")),
@@ -167,7 +167,7 @@ class CallbackFieldApiTest {
     }
 
     @Test
-    void testInvalidReadsAllowRetry() throws Exception {
+    void testReadRetry() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             AtomicReference<EntityDestroyContext> saved = new AtomicReference<>();
             var entity = runtime.entityManager.createEntity(context -> {
@@ -197,7 +197,7 @@ class CallbackFieldApiTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"destroy", "reset", "close"})
-    void testFailureInvalidatesReaders(String operation) throws Exception {
+    void testReaderInvalidation(String operation) throws Exception {
         CleanECSRuntime runtime = RuntimeApiTest.runtime(home);
         AtomicReference<EntityDestroyContext> saved = new AtomicReference<>();
         AtomicInteger calls = new AtomicInteger();

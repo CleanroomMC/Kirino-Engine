@@ -25,6 +25,21 @@ import static org.junit.jupiter.api.Assumptions.*;
 @ExtendWith(GLTestExtension.class)
 public class TBOTest {
 
+    private static final String SHADER_SRC = """
+            #version 430
+
+            layout(local_size_x = 1) in;
+
+            uniform usamplerBuffer inputBuffer;
+            layout(binding = 0, r32ui) uniform uimage1D outputImage;
+
+            void main()
+            {
+                uint value = texelFetch(inputBuffer, 0).r;
+                imageStore(outputImage, 0, uvec4(value, 0, 0, 0));
+            }
+            """;
+
     @Order(1)
     @Test
     public void testIO() {
@@ -102,21 +117,6 @@ public class TBOTest {
             assertEquals(GL11.GL_NO_ERROR, GL11.glGetError());
         }).join();
     }
-
-    private static final String SHADER_SRC = """
-            #version 430
-            
-            layout(local_size_x = 1) in;
-            
-            uniform usamplerBuffer inputBuffer;
-            layout(binding = 0, r32ui) uniform uimage1D outputImage;
-            
-            void main()
-            {
-                uint value = texelFetch(inputBuffer, 0).r;
-                imageStore(outputImage, 0, uvec4(value, 0, 0, 0));
-            }
-            """;
 
     @Order(3)
     @Test

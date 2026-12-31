@@ -101,7 +101,7 @@ class KernelBoundaryTest {
     }
 
     @Test
-    void testRestrictsKernelConstruction() {
+    void testKernelConstruction() {
         for (Class<?> type : Set.of(CleanECSRuntime.class, EntityManager.class,
                 CleanEntityHandle.class, JobScheduler.class)) {
             assertTrue(Modifier.isFinal(type.getModifiers()), type.getName());
@@ -120,7 +120,7 @@ class KernelBoundaryTest {
     }
 
     @Test
-    void testEntityApiHidesStructuralHooks() {
+    void testHiddenStructuralHooks() {
         assertTrue(com.cleanroommc.kirino.ecs.api.EntityManager.class.isInterface());
         assertTrue(com.cleanroommc.kirino.ecs.api.CleanEntityHandle.class.isInterface());
         assertTrue(com.cleanroommc.kirino.ecs.api.EntityManager.class.isAssignableFrom(EntityManager.class));

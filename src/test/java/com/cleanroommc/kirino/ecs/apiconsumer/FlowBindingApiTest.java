@@ -103,7 +103,7 @@ class FlowBindingApiTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"legacy", "world", "services"})
-    void testBuilderBindsRuntimeServices(String entry) throws Exception {
+    void testRuntimeServices(String entry) throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             World world = new World(runtime);
             var entity = runtime.entityManager.createEntity(new RuntimeApiTest.Value());
@@ -181,7 +181,7 @@ class FlowBindingApiTest {
     }
 
     @Test
-    void testShadowedFieldsKeepBindings() throws Exception {
+    void testShadowedBindings() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home); CleanECSRuntime foreign = runtime.newSession()) {
             World world = new World(runtime);
             world.entityManager = foreign.entityManager;
@@ -226,7 +226,7 @@ class FlowBindingApiTest {
     }
 
     @Test
-    void testCancellationKeepsQueuedFlow() throws Exception {
+    void testQueuedFlowCancellation() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             Step step = new Step(runtime);
             var flow = CleanSystem.newSingleFlowBuilder(runtime.entityManager, runtime.jobScheduler, Step.class)
@@ -256,7 +256,7 @@ class FlowBindingApiTest {
     }
 
     @Test
-    void testReplacingCallbacksKeepsEdges() throws Exception {
+    void testReplaceCallbacks() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             List<String> events = new ArrayList<>();
             var builder = new World(runtime).newSingleFlowBuilder(Step.class)
@@ -272,7 +272,7 @@ class FlowBindingApiTest {
     }
 
     @Test
-    void testFailedBuildPreservesSnapshot() throws Exception {
+    void testFailedBuildSnapshot() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             AtomicInteger after = new AtomicInteger();
             var builder = new World(runtime).newSingleFlowBuilder(Step.class)
@@ -291,7 +291,7 @@ class FlowBindingApiTest {
     }
 
     @Test
-    void testInvalidTransitionKeepsSlotFree() throws Exception {
+    void testInvalidTransition() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             var builder = new World(runtime).newSingleFlowBuilder(Step.class);
             assertThrows(NullPointerException.class,
@@ -302,7 +302,7 @@ class FlowBindingApiTest {
     }
 
     @Test
-    void testSingleFlowChecksSystemType() throws Exception {
+    void testSingleFlowSystemType() throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             var builder = new World(runtime).newSingleFlowBuilder(Step.class);
             assertThrows(IllegalArgumentException.class, () -> builder.addTransition(
@@ -317,7 +317,7 @@ class FlowBindingApiTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"deadEnd", "unreachable", "startIncoming", "endOutgoing"})
-    void testRejectsInvalidBarrierPaths(String problem) throws Exception {
+    void testInvalidBarrierPaths(String problem) throws Exception {
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home)) {
             var builder = new World(runtime).newSingleFlowBuilder(Step.class)
                     .addTransition(new Step(runtime), SingleFlow.START_NODE, SingleFlow.END_NODE)

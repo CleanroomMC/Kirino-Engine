@@ -10,8 +10,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class IntEnumFSMTest {
 
+    private enum Input {
+        FIRST, SECOND, THIRD;
+    }
+
     @Test
-    void transitionTest() {
+    void testTransition() {
         FiniteStateMachine<Integer, Input> FSM = FiniteStateMachine.BuilderImpl.enumIntStateMachine(1, 3, Input.class)
                 .addTransition(1, Input.SECOND, 2)
                 .addTransition(2, Input.THIRD, 3)
@@ -39,7 +43,7 @@ public class IntEnumFSMTest {
     }
 
     @Test
-    void entryCallbackTest() {
+    void testEntryCallback() {
         AtomicReference<Input> tester = new AtomicReference<>();
         FiniteStateMachine.OnEnterStateCallback<Integer, Input> callback = (_ignored0, input, _ignored1) -> tester.set(input);
         FiniteStateMachine<Integer, Input> FSM = FiniteStateMachine.BuilderImpl.enumIntStateMachine(1, 3, Input.class)
@@ -67,7 +71,7 @@ public class IntEnumFSMTest {
     }
 
     @Test
-    void exitCallbackTest() {
+    void testExitCallback() {
         AtomicReference<Input> tester = new AtomicReference<>();
         FiniteStateMachine.OnExitStateCallback<Integer, Input> callback = (_ignored0, input, _ignored1) -> tester.set(input);
         FiniteStateMachine<Integer, Input> FSM = FiniteStateMachine.BuilderImpl.enumIntStateMachine(1, 3, Input.class)
@@ -95,7 +99,7 @@ public class IntEnumFSMTest {
     }
 
     @Test
-    void backtrackTest() {
+    void testBacktrack() {
         FiniteStateMachine<Integer, Input> FSM = FiniteStateMachine.BuilderImpl.enumIntStateMachine(1, 3, Input.class)
                 .addTransition(1, Input.SECOND, 2)
                 .addTransition(2, Input.THIRD, 3)
@@ -121,7 +125,7 @@ public class IntEnumFSMTest {
     }
 
     @Test
-    void rollbackTest() {
+    void testRollback() {
         AtomicReference<Input> tester = new AtomicReference<>();
         FiniteStateMachine.Rollback<Integer, Input> rollback = (_ignored0, input, _ignored1) -> tester.set(input);
         FiniteStateMachine<Integer, Input> FSM = FiniteStateMachine.BuilderImpl.enumIntStateMachine(1, 3, Input.class)
@@ -146,7 +150,7 @@ public class IntEnumFSMTest {
     }
 
     @Test
-    void errorTest() {
+    void testError() {
         AtomicReference<Input> tester = new AtomicReference<>();
         FiniteStateMachine.ErrorCallback<Integer, Input> errorCallback = (_ignored0, input) -> tester.set(input);
         FiniteStateMachine<Integer, Input> FSM = FiniteStateMachine.BuilderImpl.enumIntStateMachine(1, 3, Input.class)
@@ -170,7 +174,7 @@ public class IntEnumFSMTest {
     }
 
     @Test
-    void validateTest() {
+    void testValidate() {
         assertDoesNotThrow(() -> {
             FiniteStateMachine.BuilderImpl.enumIntStateMachine(1, 3, Input.class)
                     .addTransition(1, Input.SECOND, 2)
@@ -186,10 +190,6 @@ public class IntEnumFSMTest {
                     .addTransition(2, Input.FIRST, 1)
                     .initialState(1).validate();
         });
-    }
-
-    private enum Input {
-        FIRST, SECOND, THIRD;
     }
 }
 

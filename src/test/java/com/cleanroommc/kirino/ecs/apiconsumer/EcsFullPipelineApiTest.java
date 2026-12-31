@@ -193,7 +193,7 @@ class EcsFullPipelineApiTest {
     }
 
     @Test
-    void testNextPassSeesCommittedChanges() throws Exception {
+    void testNextPassVisibility() throws Exception {
         PipelineCounters callbacks = new PipelineCounters();
         try (CleanECSRuntime runtime = RuntimeApiTest.runtime(home, MutationJob.class, MarkerJob.class,
                 AggregateJob.class);

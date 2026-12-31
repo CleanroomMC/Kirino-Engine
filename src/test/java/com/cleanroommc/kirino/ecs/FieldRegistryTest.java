@@ -51,7 +51,7 @@ class FieldRegistryTest {
     }
 
     @Test
-    void testDuplicateRegistrationIsAtomic() {
+    void testRegistrationConflict() {
         FieldRegistry registry = new FieldRegistry(new StructRegistry());
         FieldDef original = new FieldDef(ScalarType.INT);
         registry.registerFieldType("int", int.class, original);
@@ -93,7 +93,7 @@ class FieldRegistryTest {
     }
 
     @Test
-    void testVectorAndStructConversions() {
+    void testVectorAndStructTypes() {
         StructRegistry structs = new StructRegistry();
         FieldRegistry registry = new FieldRegistry(structs);
         FieldDef definition = new FieldDef("point");

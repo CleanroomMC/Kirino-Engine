@@ -160,7 +160,7 @@ class FlowApiTest {
     }
 
     @Test
-    void testFailureSkipsSuccessCallback() throws Exception {
+    void testSkipSuccessOnFailure() throws Exception {
         World world = new World(RuntimeApiTest.runtime(home));
         IllegalStateException failure = new IllegalStateException("test system failure");
         List<String> events = new ArrayList<>();
@@ -183,7 +183,7 @@ class FlowApiTest {
     }
 
     @Test
-    void testRejectsMissingSystemAndCycles() throws Exception {
+    void testInvalidFlowGraph() throws Exception {
         World world = new World(RuntimeApiTest.runtime(home));
         assertThrows(IllegalStateException.class, () -> SingleFlow.newBuilder(world, RecordingSystem.class).build());
         var builder = SingleFlow.newBuilder(world, RecordingSystem.class)
@@ -195,7 +195,7 @@ class FlowApiTest {
     }
 
     @Test
-    void testCallbackKeepsPrimaryFailure() throws Exception {
+    void testPrimaryFailure() throws Exception {
         World world = new World(RuntimeApiTest.runtime(home));
         IllegalStateException primary = new IllegalStateException("system");
         var flow = SingleFlow.newBuilder(world, FailingSystem.class)

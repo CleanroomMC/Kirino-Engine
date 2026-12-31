@@ -185,7 +185,7 @@ class ArchetypeMigrationTest {
     }
 
     @Test
-    void testInvalidTransferKeepsRows() {
+    void testInvalidTransfer() {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool source = new HeapArrayArchetypePool(registry, List.of(Value.class), 0);
         HeapArrayArchetypePool target = new HeapArrayArchetypePool(registry, List.of(Added.class, Value.class), 0);
@@ -219,7 +219,7 @@ class ArchetypeMigrationTest {
     }
 
     @Test
-    void testRejectsTransferDuringExecution() {
+    void testTransferDuringExecution() {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool source = new HeapArrayArchetypePool(registry, List.of(Value.class), 0);
         HeapArrayArchetypePool target = new HeapArrayArchetypePool(registry, List.of(Added.class, Value.class), 0);
@@ -237,7 +237,7 @@ class ArchetypeMigrationTest {
     }
 
     @Test
-    void testChainedCommandsAvoidCopies() {
+    void testChainedCommands() {
         ComponentRegistry registry = registry();
         EntityManager manager = new EntityManager(registry);
         AtomicInteger creates = new AtomicInteger();
@@ -283,7 +283,7 @@ class ArchetypeMigrationTest {
     }
 
     @Test
-    void testFailedAddKeepsSourceRow() {
+    void testFailedAddRollback() {
         ComponentRegistry registry = registry();
         EntityManager manager = new EntityManager(registry);
         CleanEntityHandle handle = manager.createEntity(value(17));

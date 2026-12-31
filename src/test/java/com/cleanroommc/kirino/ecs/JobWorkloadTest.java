@@ -217,7 +217,7 @@ class JobWorkloadTest {
 
     @ParameterizedTest
     @CsvSource({"false, false", "false, true", "true, false", "true, true"})
-    void testEstimatesEachLiveRowOnce(boolean async, boolean mixed) {
+    void testLiveRowEstimates(boolean async, boolean mixed) {
         if (async) {
             assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         }
@@ -298,7 +298,7 @@ class JobWorkloadTest {
     }
 
     @Test
-    void testLateMixKeepsUniformPrefix() {
+    void testUniformPrefix() {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         Fixture fixture = fixture();
         int target = KirinoConfig.NEEDS_RESTART.targetWorkloadPerThread;
@@ -336,7 +336,7 @@ class JobWorkloadTest {
     }
 
     @Test
-    void testPartitionsUseCapturedEstimates() {
+    void testCapturedEstimates() {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         Fixture fixture = fixture();
         int target = KirinoConfig.NEEDS_RESTART.targetWorkloadPerThread;
@@ -363,7 +363,7 @@ class JobWorkloadTest {
     }
 
     @Test
-    void testRelaunchRefreshesEstimates() {
+    void testRelaunchEstimates() {
         Fixture fixture = fixture();
         List<CleanEntityHandle> handles = new ArrayList<>();
         int nextID = 0;
@@ -409,7 +409,7 @@ class JobWorkloadTest {
 
     @ParameterizedTest
     @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
-    void testInvalidEstimateBlocksSubmission(int invalid) {
+    void testInvalidEstimate(int invalid) {
         Fixture fixture = fixture();
         fixture.entities.createEntity(value(0, 10000));
         fixture.entities.createEntity(value(1, invalid));
@@ -426,7 +426,7 @@ class JobWorkloadTest {
     }
 
     @Test
-    void testEstimateFailureKeepsPriorGuards() {
+    void testEstimateFailureGuards() {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         Fixture fixture = fixture();
         int target = KirinoConfig.NEEDS_RESTART.targetWorkloadPerThread;
@@ -459,7 +459,7 @@ class JobWorkloadTest {
     }
 
     @Test
-    void testConcurrentLaunchesStayIsolated() throws Exception {
+    void testConcurrentLaunches() throws Exception {
         Fixture first = fixture();
         EntityManager secondManager = new EntityManager(first.components);
         Fixture second = new Fixture(first.components, secondManager, first.executor);
@@ -495,7 +495,7 @@ class JobWorkloadTest {
     }
 
     @Test
-    void testReentrantPreparationKeepsPlans() {
+    void testReentrantPreparation() {
         assumeTrue(Runtime.getRuntime().availableProcessors() >= 3);
         Fixture fixture = partitionFixture();
         Probe outer = new Probe(4);
@@ -521,7 +521,7 @@ class JobWorkloadTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void testBufferReusePreservesGuards(boolean rejected) {
+    void testBufferReuseGuards(boolean rejected) {
         assumeTrue(Runtime.getRuntime().availableProcessors() >= 3);
         Fixture fixture = partitionFixture();
         Probe first = new Probe(4);
@@ -565,7 +565,7 @@ class JobWorkloadTest {
     }
 
     @Test
-    void testFailedPreparationClearsEstimates() {
+    void testPreparationFailure() {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         Fixture fixture = partitionFixture();
         Probe failed = new Probe(4);

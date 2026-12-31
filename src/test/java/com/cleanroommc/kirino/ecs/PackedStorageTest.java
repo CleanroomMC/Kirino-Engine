@@ -253,7 +253,7 @@ class PackedStorageTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"plain", "i"})
-    void testColumnsStayLiveAfterResize(String field) {
+    void testColumnsAfterResize(String field) {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool pool = new HeapArrayArchetypePool(registry, List.of(Mixed.class), 0);
         SchemaLayout.Column descriptor = registry.getLayout(Mixed.class).resolve(field);
@@ -276,7 +276,7 @@ class PackedStorageTest {
     }
 
     @Test
-    void testUnalignedPrimitivesRoundTrip() {
+    void testUnalignedPrimitives() {
         ComponentRegistry registry = registry();
         HeapArrayArchetypePool pool = new HeapArrayArchetypePool(registry, List.of(Mixed.class), 2);
         Mixed first = value(5);
@@ -396,7 +396,7 @@ class PackedStorageTest {
     }
 
     @Test
-    void testOuterGroupOverridesInnerGroups() {
+    void testOuterGroupPrecedence() {
         StructRegistry structs = new StructRegistry();
         structs.registerStructType("child", Child.class, new MemberLayout("id", "weight"),
                 new StructDef(new FieldDef(ScalarType.INT), new FieldDef(ScalarType.FLOAT)));
@@ -423,7 +423,7 @@ class PackedStorageTest {
     }
 
     @Test
-    void testInheritedFieldSurvivesRegrowth() {
+    void testInheritedFieldRegrowth() {
         ComponentRegistry registry = new ComponentRegistry(fields());
         registry.registerComponent("child", Derived.class, new MemberLayout("counter"), "INT");
         registry.lock();
@@ -448,7 +448,7 @@ class PackedStorageTest {
     }
 
     @Test
-    void testScanRejectsUnregisteredFields() {
+    void testUnregisteredFields() {
         ComponentScanningEvent event = new ComponentScanningEvent();
         event.register("com.cleanroommc.kirino.ecs.apiconsumer");
         FieldRegistry empty = new FieldRegistry(new StructRegistry());

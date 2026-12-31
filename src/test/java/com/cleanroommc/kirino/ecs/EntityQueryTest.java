@@ -50,7 +50,7 @@ class EntityQueryTest {
     }
 
     @Test
-    void testMatchesAcrossCollectionTypes() {
+    void testCollectionMatching() {
         ComponentRegistry registry = new ComponentRegistry(new FieldRegistry(new StructRegistry()));
         registry.registerComponent("a", A.class, new MemberLayout());
         registry.registerComponent("b", B.class, new MemberLayout());

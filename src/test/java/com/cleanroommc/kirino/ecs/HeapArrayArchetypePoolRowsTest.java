@@ -57,7 +57,7 @@ class HeapArrayArchetypePoolRowsTest {
     }
 
     @Test
-    void testResizePreservesRowAndColumnViews() {
+    void testViewsAfterResize() {
         HeapArrayArchetypePool pool = pool();
         PoolRows rows = pool.getRows();
         PrimitiveArray values = pool.getArray(Value.class, "value");
@@ -94,7 +94,7 @@ class HeapArrayArchetypePoolRowsTest {
     }
 
     @Test
-    void testRandomRowChangesAcrossResizes() {
+    void testRandomRowChanges() {
         HeapArrayArchetypePool pool = pool();
         Map<Integer, Integer> expected = new HashMap<>();
         Random random = new Random(0x6b6972696e6fL);
@@ -130,7 +130,7 @@ class HeapArrayArchetypePoolRowsTest {
     }
 
     @Test
-    void testFailedInsertKeepsFreeRows() {
+    void testFreeRowsOnFailure() {
         HeapArrayArchetypePool pool = pool();
         for (int i = 0; i < 8; i++) {
             pool.addEntity(i, payload(i));

@@ -8,17 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class KirinoStyledTextTest {
 
-    @Test
-    public void testStylizedText() {
-        for (int i = 0; i < raws.length; i++) {
-            StyledText text = new StyledText(raws[i], StyledText.Syntax.KIRINO);
-            assertEquals(pureText[i], text.getPureText());
-            for (int j = 0; j < indices[i].length; j++) {
-                assertEquals(styles[i][j], text.get(indices[i][j]));
-            }
-        }
-    }
-
     private static final String[] raws = {
             "Plain text",
             "§c=red;b;i[Red Bold Italic]§",
@@ -82,4 +71,15 @@ public class KirinoStyledTextTest {
             { TextStyle.DEFAULT },
             { new TextStyle(1.0f, 0xFFFF5555, TextHintLayout.BOLD.mask()), new TextStyle(1.0f, 0xFFFF5555, TextHintLayout.BOLD.mask()), TextStyle.DEFAULT, TextStyle.DEFAULT }
     };
+
+    @Test
+    public void testStylizedText() {
+        for (int i = 0; i < raws.length; i++) {
+            StyledText text = new StyledText(raws[i], StyledText.Syntax.KIRINO);
+            assertEquals(pureText[i], text.getPureText());
+            for (int j = 0; j < indices[i].length; j++) {
+                assertEquals(styles[i][j], text.get(indices[i][j]));
+            }
+        }
+    }
 }

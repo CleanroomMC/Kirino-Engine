@@ -276,7 +276,7 @@ class PoolExecutionTest {
     }
 
     @Test
-    void testCancellationKeepsGuard() throws Exception {
+    void testCancellationGuard() throws Exception {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         Fixture fixture = fixture();
         List<Runnable> pending = new ArrayList<>();
@@ -301,7 +301,7 @@ class PoolExecutionTest {
     }
 
     @Test
-    void testRejectionWaitsForAcceptedTasks() throws Exception {
+    void testDrainOnRejection() throws Exception {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         Fixture fixture = fixture();
         List<Runnable> pending = new ArrayList<>();
@@ -321,7 +321,7 @@ class PoolExecutionTest {
     }
 
     @Test
-    void testFailureWaitsForRemainingTasks() throws Exception {
+    void testDrainOnFailure() throws Exception {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         Fixture fixture = fixture();
         List<Runnable> pending = new ArrayList<>();
@@ -335,7 +335,7 @@ class PoolExecutionTest {
     }
 
     @Test
-    void testInvalidWorkloadReleasesGuard() throws Exception {
+    void testInvalidWorkloadCleanup() throws Exception {
         Fixture fixture = fixture();
         assertThrows(IllegalStateException.class,
                 () -> fixture.scheduler.executeParallelJob(fixture.entities, InvalidJob.class, null, Runnable::run));
@@ -344,7 +344,7 @@ class PoolExecutionTest {
     }
 
     @Test
-    void testSyncFailureReleasesGuard() throws Exception {
+    void testSyncFailureCleanup() throws Exception {
         Fixture fixture = fixture();
         fixture.pool.removeEntity(2);
         assertThrows(IllegalStateException.class,
@@ -354,7 +354,7 @@ class PoolExecutionTest {
     }
 
     @Test
-    void testPreparationFailureReleasesGuard() throws Exception {
+    void testPreparationCleanup() throws Exception {
         Fixture fixture = fixture();
         List<Runnable> pending = new ArrayList<>();
 
@@ -369,7 +369,7 @@ class PoolExecutionTest {
     }
 
     @Test
-    void testCheckedTaskFailureKeepsCause() throws Exception {
+    void testCheckedTaskCause() throws Exception {
         Fixture fixture = fixture();
         fixture.pool.removeEntity(2);
 
@@ -395,7 +395,7 @@ class PoolExecutionTest {
     }
 
     @Test
-    void testCancellationKeepsCommandsOpen() throws Exception {
+    void testCommandsOnCancellation() throws Exception {
         assumeTrue(Runtime.getRuntime().availableProcessors() > 1);
         fixture();
         ComponentRegistry registry = registry();

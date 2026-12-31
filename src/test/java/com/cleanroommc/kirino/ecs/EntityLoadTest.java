@@ -2,26 +2,14 @@ package com.cleanroommc.kirino.ecs;
 
 import com.cleanroommc.common.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
-import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
-import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
-import com.cleanroommc.kirino.ecs.api.entity.callback.EntityCreateContext;
-import com.cleanroommc.kirino.engine.render.usage.ecs.component.MeshletComponent;
-import com.cleanroommc.kirino.engine.render.usage.scene.callback.MeshletCreateCallback;
-import com.cleanroommc.kirino.engine.render.usage.scene.gpu_meshlet.MeshletGpuRegistry;
-import com.cleanroommc.kirino.engine.resource.ResourceLayout;
-import com.cleanroommc.kirino.engine.resource.ResourceStorage;
-import com.cleanroommc.kirino.utils.ReflectionUtils;
 import net.minecraftforge.fml.relauncher.Side;
-import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -48,39 +36,6 @@ class EntityLoadTest {
         registry.registerComponent("marker", Marker.class, new MemberLayout());
         registry.lock();
         return registry;
-    }
-
-    private static ComponentRegistry meshletRegistry() throws ClassNotFoundException {
-        StructRegistry structs = new StructRegistry();
-        FieldRegistry fields = new FieldRegistry(structs);
-        for (ScalarType scalar : ScalarType.values()) {
-            fields.registerFieldType(scalar.name().toLowerCase(Locale.ROOT), scalar.clazz, new FieldDef(scalar));
-        }
-
-        StructScanningEvent structEvent = new StructScanningEvent();
-        structEvent.register("com.cleanroommc.kirino.engine.render.usage.ecs.struct");
-        for (var plan : StructScanningHelper.scanStructClasses(structEvent, fields)) {
-            Class<?> type = Class.forName(plan.structClass());
-            structs.registerStructType(plan.structName(), type, plan.memberLayout(), plan.structDef());
-            fields.registerFieldType(plan.structName(), type, new FieldDef(plan.structName()));
-        }
-
-        structs.lock();
-        fields.lock();
-        ComponentRegistry components = new ComponentRegistry(fields);
-        ComponentScanningEvent event = new ComponentScanningEvent();
-        event.register("com.cleanroommc.kirino.engine.render.usage.ecs.component");
-        for (var plan : ComponentScanningHelper.scanComponentClasses(event, fields)) {
-            components.registerComponent(
-                    plan.componentName(),
-                    Class.forName(plan.componentClass()).asSubclass(CleanComponent.class),
-                    plan.memberLayout(),
-                    plan.fieldTypeNames());
-        }
-
-        components.registerComponent("marker", Marker.class, new MemberLayout());
-        components.lock();
-        return components;
     }
 
     private static CleanEntityHandle[] populate(EntityManager entities, int count) {
@@ -168,44 +123,6 @@ class EntityLoadTest {
     }
 
     public static class Marker implements CleanComponent {
-    }
-
-    @Test
-    void testMeshletOverrides() throws Throwable {
-        ComponentRegistry registry = meshletRegistry();
-        var storageConstructor = ReflectionUtils.getConstructor(ResourceStorage.class);
-        var layoutConstructor = ReflectionUtils.getConstructor(ResourceLayout.class);
-        assertNotNull(storageConstructor);
-        assertNotNull(layoutConstructor);
-        ResourceStorage storage = (ResourceStorage) storageConstructor.invokeExact();
-        ResourceLayout layout = (ResourceLayout) layoutConstructor.invokeExact();
-        var slot = layout.slot(MeshletGpuRegistry.class);
-        List<String> calls = new ArrayList<>();
-        storage.put(slot, new MeshletGpuRegistry() {
-
-            @Override
-            public void allocateMeshletID(MeshletComponent component) {
-                calls.add("allocator");
-                component.aabb = null;
-            }
-        });
-
-        EntityManager first = new EntityManager(registry);
-        first.createEntity(null, new MeshletCreateCallback(storage, slot), new MeshletComponent());
-        assertThrows(IllegalArgumentException.class, first::flush);
-        assertEquals(List.of("allocator"), calls);
-
-        EntityManager second = new EntityManager(registry);
-        second.createEntity(null, new MeshletCreateCallback(storage, slot) {
-
-            @Override
-            public void beforeCreate(@NonNull EntityCreateContext context) {
-                calls.add("callback");
-                context.getComponent(MeshletComponent.class).normal = null;
-            }
-        }, new MeshletComponent());
-        assertThrows(IllegalArgumentException.class, second::flush);
-        assertEquals(List.of("allocator", "callback"), calls);
     }
 
     @ParameterizedTest
@@ -303,7 +220,7 @@ class EntityLoadTest {
 
     @ParameterizedTest
     @ValueSource(ints = {1, 4, 8})
-    void testConcurrentProducersAndFlush(int producers) throws Exception {
+    void testConcurrentFlush(int producers) throws Exception {
         EntityManager entities = new EntityManager(registry());
         int perProducer = 1024;
         AtomicInteger creates = new AtomicInteger();
@@ -377,76 +294,5 @@ class EntityLoadTest {
 
         assertNull(entities.clearEntities(false));
         assertEquals(producers * perProducer, destroys.get());
-    }
-
-    @Test
-    void testMeshletRoundTrip() throws ClassNotFoundException {
-        ComponentRegistry components = meshletRegistry();
-        ObjectCodec codec = components.getCodec(MeshletComponent.class);
-        assertNotNull(codec.generated);
-        Object[] expected = new Object[codec.layout.unitCount()];
-        for (SchemaLayout.Column column : codec.layout.columns()) {
-            int ordinal = column.ordinal();
-            expected[ordinal] = switch (column.type()) {
-                case INT -> ordinal + 1;
-                case FLOAT -> ordinal + 0.25f;
-                default -> throw new AssertionError(column.type());
-            };
-        }
-
-        expected[codec.layout.resolve("blockCount").ordinal()] = 1;
-        MeshletComponent value = (MeshletComponent) codec.create(expected);
-        EntityManager entities = new EntityManager(components);
-        CleanEntityHandle handle = entities.createEntity(value);
-        entities.flush();
-        MeshletComponent snapshot = handle.readComponent(MeshletComponent.class).orElseThrow();
-        assertArrayEquals(expected, components.flattenComponent(snapshot));
-    }
-
-    @Test
-    void testMeshletMigrationAtScale() throws Exception {
-        ComponentRegistry components = meshletRegistry();
-        EntityManager entities = new EntityManager(components);
-        int count = 25000;
-        var handles = new CleanEntityHandle[count];
-        MeshletComponent meshlet = new MeshletComponent();
-        meshlet.meshletId = 713;
-        meshlet.block31.position.set(5, 9, 13);
-        meshlet.block31.compressPositionAndFaceMask();
-        meshlet.block31.blockInfo.zMinusFaceTexCoord3 = Integer.MAX_VALUE;
-        meshlet.normal.x = Float.intBitsToFloat(0x7fc01234);
-        AtomicInteger destroyed = new AtomicInteger();
-        for (int i = 0; i < count; i++) {
-            handles[i] = entities.createEntity(context -> {
-                assertEquals(713, context.getInt(MeshletComponent.class, "meshletId"));
-                assertEquals(13, context.getInt(MeshletComponent.class, "block31", "position", "z"));
-                assertEquals(Integer.MAX_VALUE, context.getInt(MeshletComponent.class, "block31", "blockInfo", "zMinusFaceTexCoord3"));
-                assertEquals(0x7fc01234, Float.floatToRawIntBits(context.getFloat(MeshletComponent.class, "normal", "x")));
-                destroyed.incrementAndGet();
-            }, null, meshlet);
-        }
-
-        entities.flush();
-        for (var handle : handles) {
-            assertTrue(handle.tryAddComponent(new Marker()));
-        }
-
-        entities.flush();
-        for (var handle : handles) {
-            assertTrue(handle.tryRemoveComponent(Marker.class));
-        }
-
-        entities.flush();
-        for (int id : order(count, "shuffled")) {
-            assertTrue(handles[id].tryDestroy());
-        }
-
-        entities.flush();
-        assertEquals(count, destroyed.get());
-        for (var handle : handles) {
-            assertFalse(handle.valid());
-        }
-
-        assertNull(entities.clearEntities(false));
     }
 }

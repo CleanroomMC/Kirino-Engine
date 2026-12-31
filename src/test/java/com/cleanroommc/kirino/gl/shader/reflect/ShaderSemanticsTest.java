@@ -109,11 +109,13 @@ class ShaderSemanticsTest {
     @Test
     void testUboSsbo() {
         ShaderSemantics semantics = semantics("""
-                layout(std140, binding = 0) uniform Camera {
+                layout(std140, binding = 0) uniform Camera
+                {
                     mat4 viewProjection;
                     vec4 eye;
                 };
-                layout(std430, binding = 1) buffer Particles {
+                layout(std430, binding = 1) buffer Particles
+                {
                     vec4 positions[];
                 };
                 """, ShaderType.VERTEX);
@@ -142,7 +144,8 @@ class ShaderSemanticsTest {
     @Test
     void testStd430Vec3Alignment() {
         ShaderSemantics semantics = semantics("""
-                layout(std430, binding = 0) buffer Data {
+                layout(std430, binding = 0) buffer Data
+                {
                     float prefix;
                     vec3 position;
                     float weight;
