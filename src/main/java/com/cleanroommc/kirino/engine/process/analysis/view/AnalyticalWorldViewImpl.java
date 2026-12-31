@@ -1,7 +1,9 @@
 package com.cleanroommc.kirino.engine.process.analysis.view;
 
 import com.cleanroommc.kirino.ecs.api.CleanECSRuntime;
+import com.cleanroommc.kirino.ecs.api.ECSSessionKey;
 import com.cleanroommc.kirino.engine.FramePhase;
+import com.cleanroommc.kirino.engine.ecs.EngineECS;
 import com.cleanroommc.kirino.engine.FramePhaseTiming;
 import com.cleanroommc.kirino.engine.render.core.RenderExtensions;
 import com.cleanroommc.kirino.engine.render.core.RenderStructure;
@@ -22,7 +24,7 @@ import java.util.function.Consumer;
 
 public class AnalyticalWorldViewImpl implements AnalyticalWorldView {
 
-    private final CleanECSRuntime ecs;
+    private final EngineECS ecs;
     private final RenderStructure render;
     private final RenderExtensions extensions;
     private final EventBus eventBus;
@@ -34,7 +36,7 @@ public class AnalyticalWorldViewImpl implements AnalyticalWorldView {
             new Object2ObjectOpenHashMap<>();
 
     public AnalyticalWorldViewImpl(
-            @NonNull CleanECSRuntime ecs,
+            @NonNull EngineECS ecs,
             @NonNull RenderStructure render,
             @NonNull RenderExtensions extensions,
             @NonNull EventBus eventBus,
@@ -58,8 +60,8 @@ public class AnalyticalWorldViewImpl implements AnalyticalWorldView {
 
     @NonNull
     @Override
-    public CleanECSRuntime ecs() {
-        return ecs;
+    public CleanECSRuntime ecs(@NonNull ECSSessionKey key) {
+        return ecs.session(key);
     }
 
     @NonNull

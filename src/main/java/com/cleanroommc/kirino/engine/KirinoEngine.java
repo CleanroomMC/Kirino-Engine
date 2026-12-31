@@ -2,7 +2,7 @@ package com.cleanroommc.kirino.engine;
 
 import com.cleanroommc.anone.reveal.ReflectiveAccess;
 import com.cleanroommc.anone.reveal.ReflectiveInvocation;
-import com.cleanroommc.kirino.ecs.api.CleanECSRuntime;
+import com.cleanroommc.kirino.engine.ecs.EngineECS;
 import com.cleanroommc.kirino.engine.process.analysis.install.AnalyticalWorldInstaller;
 import com.cleanroommc.kirino.engine.process.graphics.install.GraphicsWorldInstaller;
 import com.cleanroommc.kirino.engine.process.graphics.view.GraphicsWorldViewImpl;
@@ -87,12 +87,12 @@ public class KirinoEngine {
     private KirinoEngine(
             @NonNull EventBus eventBus,
             @NonNull Logger logger,
-            @NonNull CleanECSRuntime ecsRuntime,
+            @NonNull EngineECS ecs,
             @NonNull EngineInitParams params) {
 
         Preconditions.checkNotNull(eventBus);
         Preconditions.checkNotNull(logger);
-        Preconditions.checkNotNull(ecsRuntime);
+        Preconditions.checkNotNull(ecs);
         Preconditions.checkNotNull(params);
 
         ResourceLayout resourceLayout = MethodHolder.constructResourceLayout();
@@ -106,15 +106,12 @@ public class KirinoEngine {
 
         mcIntegrationBundle = new McIntegrationBundle(resourceLayout);
 
-        mcSceneViewState = new McSceneViewState(
-                storage,
-                resourceLayout,
-                ecsRuntime,
-                graphicsRuntimeBundle,
-                mcIntegrationBundle);
+        ShutdownManager.registerPreparation(ecs::close);
+        ShutdownManager.registerPreparation(() -> graphicsRuntimeBundle.close(storage));
 
-        shaderIntrospection = new ShaderIntrospection(
-                new DefaultShaderAnalyzer());
+        mcSceneViewState = new McSceneViewState(storage, resourceLayout, ecs);
+
+        shaderIntrospection = new ShaderIntrospection(new DefaultShaderAnalyzer());
 
         renderStructure = new RenderStructure(
                 params.enableHDR(),
@@ -123,7 +120,8 @@ public class KirinoEngine {
                 params.enableShaderDebug(),
                 params.postProcessingSchedule(),
                 graphicsRuntimeBundle,
-                builtinShaderBundle);
+                builtinShaderBundle,
+                mcSceneViewState.terrainRenderer);
 
         renderExtensions = new RenderExtensions(
                 graphicsRuntimeBundle,
@@ -146,7 +144,7 @@ public class KirinoEngine {
 
         graphicsWorld = WorldRunner.of(
                 new GraphicsWorldViewImpl(
-                        ecsRuntime,
+                        ecs,
                         renderStructure,
                         renderExtensions,
                         eventBus,
@@ -163,7 +161,7 @@ public class KirinoEngine {
 
         headlessWorld = WorldRunner.of(
                 new AnalyticalWorldViewImpl(
-                        ecsRuntime,
+                        ecs,
                         renderStructure,
                         renderExtensions,
                         eventBus,
@@ -171,18 +169,6 @@ public class KirinoEngine {
                         shaderIntrospection),
                 resourceLayout,
                 headlessInstallers.toArray(ModuleInstaller[]::new));
-
-        ShutdownManager.registerBeforeResources(() -> {
-            try {
-                ecsRuntime.close();
-            } catch (Throwable cause) {
-                if (ecsRuntime.state() != CleanECSRuntime.State.CLOSED) {
-                    throw cause;
-                }
-
-                logger.error("Engine ECS shutdown completed with errors.", cause);
-            }
-        });
     }
 
     private boolean modeChosen = false;

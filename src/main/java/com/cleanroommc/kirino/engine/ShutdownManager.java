@@ -16,7 +16,7 @@ public class ShutdownManager {
     private static final Logger LOGGER = LogManager.getLogger("Kirino ShutdownManager");
 
     private static final List<Runnable> mainThreadHooks = new CopyOnWriteArrayList<>();
-    private static final List<Runnable> beforeResourceHooks = new CopyOnWriteArrayList<>();
+    private static final List<Runnable> mainThreadPrepHooks = new CopyOnWriteArrayList<>();
     private static final List<Runnable> workerThreadHooks = new CopyOnWriteArrayList<>();
     private static final AtomicBoolean installed = new AtomicBoolean(false);
 
@@ -35,8 +35,13 @@ public class ShutdownManager {
         mainThreadHooks.add(hook);
     }
 
-    public static void registerBeforeResources(@NonNull Runnable hook) {
-        beforeResourceHooks.add(Preconditions.checkNotNull(hook));
+    /**
+     * Register early preparation hooks on the main thread.
+     *
+     * <p>Note: Runs earlier than {@link #register(Runnable)} hooks.</p>
+     */
+    public static void registerPreparation(@NonNull Runnable hook) {
+        mainThreadPrepHooks.add(Preconditions.checkNotNull(hook));
     }
 
     /**
@@ -57,12 +62,12 @@ public class ShutdownManager {
      * <p><b>Note</b>: Must not be called by clients!</p>
      */
     public static void runMainHooks() {
-        List<Runnable> preparation = new ArrayList<>(beforeResourceHooks);
+        List<Runnable> preparation = new ArrayList<>(mainThreadPrepHooks);
         Collections.reverse(preparation);
         for (Runnable hook : preparation) {
             try {
                 hook.run();
-                beforeResourceHooks.remove(hook);
+                mainThreadPrepHooks.remove(hook);
             } catch (Throwable failure) {
                 LOGGER.error("Shutdown preparation failed; resource disposal was skipped.", failure);
                 return;

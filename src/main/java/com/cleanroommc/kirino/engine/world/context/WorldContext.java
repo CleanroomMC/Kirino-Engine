@@ -1,6 +1,7 @@
 package com.cleanroommc.kirino.engine.world.context;
 
 import com.cleanroommc.kirino.ecs.api.CleanECSRuntime;
+import com.cleanroommc.kirino.ecs.api.ECSSessionKey;
 import com.cleanroommc.kirino.engine.FramePhase;
 import com.cleanroommc.kirino.engine.FramePhaseTiming;
 import com.cleanroommc.kirino.engine.render.core.RenderExtensions;
@@ -13,7 +14,13 @@ import org.jspecify.annotations.NonNull;
 import java.util.function.Consumer;
 
 public interface WorldContext<W extends WorldKind> {
-    @NonNull CleanECSRuntime ecs();
+
+    @NonNull
+    default CleanECSRuntime ecs() {
+        return ecs(ECSSessionKey.DEFAULT);
+    }
+
+    @NonNull CleanECSRuntime ecs(@NonNull ECSSessionKey key);
     @NonNull RenderStructure rs();
     @NonNull RenderExtensions ext();
     @NonNull Logger logger();

@@ -1,24 +1,28 @@
 package com.cleanroommc.kirino.engine.render.usage;
 
-import com.cleanroommc.kirino.ecs.api.CleanECSRuntime;
-import com.cleanroommc.kirino.KirinoCommonCore;
+import com.cleanroommc.kirino.config.KirinoConfig;
+import com.cleanroommc.kirino.engine.ecs.EngineECS;
 import com.cleanroommc.kirino.engine.ShutdownManager;
-import com.cleanroommc.kirino.engine.render.core.GraphicsRuntimeBundle;
 import com.cleanroommc.kirino.engine.render.core.camera.MinecraftCamera;
 import com.cleanroommc.kirino.engine.render.usage.scene.MinecraftScene;
-import com.cleanroommc.kirino.engine.render.usage.scene.gpu_meshlet.MeshletComputeSystem;
-import com.cleanroommc.kirino.engine.render.usage.scene.gpu_meshlet.MeshletGpuRegistry;
-import com.cleanroommc.kirino.engine.render.usage.scene.gpu_meshlet.MeshletRenderPayload;
+import com.cleanroommc.kirino.engine.render.usage.terrain.TerrainScene;
+import com.cleanroommc.kirino.engine.render.usage.terrain.gpu.TerrainRenderer;
 import com.cleanroommc.kirino.engine.resource.ResourceLayout;
 import com.cleanroommc.kirino.engine.resource.ResourceSlot;
 import com.cleanroommc.kirino.engine.resource.ResourceStorage;
+import com.cleanroommc.kirino.gl.GLFence;
 import com.cleanroommc.kirino.utils.ForkJoinPoolUtils;
 import com.google.common.base.Preconditions;
-import org.jspecify.annotations.NonNull;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
-import net.minecraft.block.state.IBlockState;
+import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.Loader;
+import net.minecraftforge.fml.common.LoaderState;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import org.joml.Vector3d;
+import org.jspecify.annotations.NonNull;
 
 import java.util.concurrent.ForkJoinPool;
 import java.util.function.Supplier;
@@ -29,24 +33,20 @@ import java.util.function.Supplier;
 public final class McSceneViewState {
 
     public final MinecraftCamera camera;
-    private MinecraftScene scene;
+    private volatile MinecraftScene scene;
     private final WorldSceneLifecycle<WorldClient> lifecycle;
-    public final ResourceSlot<MeshletGpuRegistry> meshletGpuRegistry;
-    public final ResourceSlot<MeshletComputeSystem> meshletComputeSystem;
+    public final ResourceSlot<TerrainScene> terrainScene;
+    public final ResourceSlot<TerrainRenderer> terrainRenderer;
+    private final Vector3d position = new Vector3d();
 
     public McSceneViewState(
             @NonNull ResourceStorage storage,
             @NonNull ResourceLayout resourceLayout,
-            @NonNull CleanECSRuntime ecsRuntime,
-            @NonNull GraphicsRuntimeBundle graphicsRuntimeBundle,
-            @NonNull McIntegrationBundle mcIntegrationBundle) {
+            @NonNull EngineECS ecs) {
 
         Preconditions.checkNotNull(storage);
         Preconditions.checkNotNull(resourceLayout);
-        Preconditions.checkNotNull(ecsRuntime);
-        Preconditions.checkNotNull(graphicsRuntimeBundle);
-        Preconditions.checkNotNull(mcIntegrationBundle);
-        CleanECSRuntime sceneRuntime = ecsRuntime.newSession();
+        Preconditions.checkNotNull(ecs);
 
         camera = new MinecraftCamera();
 
@@ -54,30 +54,23 @@ public final class McSceneViewState {
         ForkJoinPool systemPool = ForkJoinPoolUtils.newWorkStealingPool("KirinoMinecraftSystem");
 
         Runnable workerShutdown = () -> {
-            sceneRuntime.quiesce().handle((unused, failure) -> null).join();
+            ecs.quiesceWorld().handle((unused, failure) -> null).join();
             ForkJoinPoolUtils.shutdownPool(systemFlowPool, 5);
             ForkJoinPoolUtils.shutdownPool(systemPool, 5);
         };
         ShutdownManager.registerAsync(workerShutdown);
 
-        meshletGpuRegistry = resourceLayout.slot(MeshletGpuRegistry.class, "meshlet_gpu_registry");
-        meshletComputeSystem = resourceLayout.slot(MeshletComputeSystem.class, "meshlet_compute_system");
-
+        terrainScene = resourceLayout.slot(TerrainScene.class, "terrain_scene");
+        terrainRenderer = resourceLayout.slot(TerrainRenderer.class, "terrain_renderer");
         Supplier<MinecraftScene> createScene = () -> new MinecraftScene(
-                storage,
-                sceneRuntime.entityManager,
-                sceneRuntime.jobScheduler,
-                mcIntegrationBundle.blockMeshGenerator,
-                graphicsRuntimeBundle.gizmosManager,
+                ecs,
                 camera,
-                meshletGpuRegistry,
-                meshletComputeSystem,
+                () -> storage.get(terrainScene),
                 systemFlowPool,
                 systemPool);
-        scene = createScene.get();
         lifecycle = new WorldSceneLifecycle<>(new WorldSceneLifecycle.Backend<>() {
 
-            private final SceneGpuFence gpuFence = new SceneGpuFence();
+            private final GLFence gpuFence = new GLFence();
 
             @Override
             public void attach(WorldClient world) {
@@ -97,12 +90,12 @@ public final class McSceneViewState {
 
             @Override
             public java.util.concurrent.CompletableFuture<Void> quiesce() {
-                return sceneRuntime.quiesce();
+                return ecs.quiesceWorld();
             }
 
             @Override
             public void beginGpuDrain() {
-                if (storage.has(meshletComputeSystem)) {
+                if (storage.has(terrainRenderer)) {
                     gpuFence.begin();
                 }
             }
@@ -119,50 +112,37 @@ public final class McSceneViewState {
 
             @Override
             public void reset() {
-                try {
-                    sceneRuntime.reset();
-                } catch (Throwable cause) {
-                    if (sceneRuntime.state() != CleanECSRuntime.State.RUNNING) {
-                        throw cause;
-                    }
-
-                    KirinoCommonCore.LOGGER.error("Previous scene stopped with execution errors.", cause);
-                }
-
-                releaseScene();
+                ecs.resetWorld();
+                releaseScene(false);
             }
 
             @Override
             public void close() {
-                try {
-                    sceneRuntime.close();
-                } catch (Throwable cause) {
-                    if (sceneRuntime.state() != CleanECSRuntime.State.CLOSED) {
-                        throw cause;
-                    }
-
-                    KirinoCommonCore.LOGGER.error("ECS shutdown completed with errors.", cause);
-                }
-
-                releaseScene();
+                ecs.closeWorld();
+                releaseScene(true);
             }
 
-            private void releaseScene() {
+            private void releaseScene(boolean closing) {
                 if (scene != null) {
                     scene.releaseWorldReferences();
                     scene = null;
                 }
 
-                if (storage.has(meshletComputeSystem)) {
-                    storage.get(meshletComputeSystem).resetForWorld();
-                }
-
-                if (storage.has(meshletGpuRegistry)) {
-                    storage.get(meshletGpuRegistry).resetForWorld();
-                }
-
-                if (storage.has(graphicsRuntimeBundle.gizmosManager)) {
-                    storage.get(graphicsRuntimeBundle.gizmosManager).clearMeshlets();
+                var terrain = storage.has(terrainScene) ? storage.get(terrainScene) : null;
+                var renderer = storage.has(terrainRenderer) ? storage.get(terrainRenderer) : null;
+                if (closing) {
+                    try (terrain) {
+                        if (renderer != null) {
+                            renderer.close();
+                        }
+                    }
+                } else {
+                    if (terrain != null) {
+                        terrain.reset();
+                    }
+                    if (renderer != null) {
+                        renderer.reset();
+                    }
                 }
             }
 
@@ -172,12 +152,28 @@ public final class McSceneViewState {
             }
         });
 
-        SceneMenuTicker menuTicker = new SceneMenuTicker(() -> Minecraft.getMinecraft().world == null,
+        SceneMenuTicker menuTicker = new SceneMenuTicker(
+                () -> Minecraft.getMinecraft().world == null,
                 () -> lifecycle.update(null));
-        MinecraftForge.EVENT_BUS.register(menuTicker);
 
-        ShutdownManager.registerBeforeResources(() -> {
+        var loader = Loader.instance();
+        var previous = loader.activeModContainer();
+        boolean registerAsKirino = previous == null && loader.getLoaderState() != LoaderState.NOINIT;
+        if (registerAsKirino) {
+            loader.setActiveModContainer(loader.getIndexedModList().get("kirino_engine"));
+        }
+        try {
+            MinecraftForge.EVENT_BUS.register(menuTicker);
+            MinecraftForge.EVENT_BUS.register(this);
+        } finally {
+            if (registerAsKirino) {
+                loader.setActiveModContainer(previous);
+            }
+        }
+
+        ShutdownManager.registerPreparation(() -> {
             lifecycle.close();
+            MinecraftForge.EVENT_BUS.unregister(this);
             MinecraftForge.EVENT_BUS.unregister(menuTicker);
             ForkJoinPoolUtils.shutdownPool(systemFlowPool, 5);
             ForkJoinPoolUtils.shutdownPool(systemPool, 5);
@@ -189,23 +185,47 @@ public final class McSceneViewState {
         lifecycle.update(world);
     }
 
-    public void notifyBlockUpdate(int x, int y, int z, IBlockState previous, IBlockState next) {
+    public void finishTerrain() {
         if (scene != null) {
-            scene.notifyBlockUpdate(x, y, z, previous, next);
+            scene.finishTerrain();
+        }
+    }
+
+    public void notifyBlockUpdate(int x, int y, int z, IBlockState previous, IBlockState next) {
+        MinecraftScene current = scene;
+        if (current != null) {
+            current.invalidate(x, y, z);
         }
     }
 
     public void notifyLightUpdate(int x, int y, int z) {
-        if (scene != null) {
-            scene.notifyLightUpdate(x, y, z);
+        MinecraftScene current = scene;
+        if (current != null) {
+            current.invalidateLight(x, y, z);
         }
     }
 
-    public boolean isMeshletRenderReady() {
-        return scene != null && scene.isMeshletRenderReady();
+    @SubscribeEvent
+    public void onTextureStitch(TextureStitchEvent.@NonNull Post event) {
+        MinecraftScene current = scene;
+        if (current != null && event.getMap() == Minecraft.getMinecraft().getTextureMapBlocks()) {
+            current.reloadMaterials();
+        }
     }
 
-    public MeshletRenderPayload getMeshletRenderPayload() {
-        return scene == null ? new MeshletRenderPayload(0, 0) : scene.getMeshletRenderPayload();
+    public void prepareTerrain(@NonNull TerrainRenderer renderer, int width, int height) {
+        Preconditions.checkNotNull(renderer);
+
+        MinecraftScene current = scene;
+        if (current == null || !current.isTerrainReady()) {
+            renderer.skip();
+            return;
+        }
+
+        var environment = current.environment.capture(Minecraft.getMinecraft(), (float) camera.getPartialTicks(),
+                KirinoConfig.terrainRadius());
+        camera.getWorldOffset(position);
+        renderer.prepare(camera.getProjectionMatrix(), camera.getViewRotationMatrix(), position.x, position.y, position.z,
+                width, height, environment);
     }
 }
