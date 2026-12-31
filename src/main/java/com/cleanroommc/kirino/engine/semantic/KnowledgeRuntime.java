@@ -2,6 +2,7 @@ package com.cleanroommc.kirino.engine.semantic;
 
 import org.jspecify.annotations.NonNull;
 
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -15,6 +16,10 @@ public interface KnowledgeRuntime {
      * @see #claim(KnowledgeKey[])
      */
     void commit(@NonNull Consumer<KnowledgeCheckpoint> checkpoint);
+
+    void commit(@NonNull KnowledgeCheckpoint checkpoint);
+
+    <T> boolean matches(@NonNull KnowledgeKey<T> key, @NonNull T expected);
 
     /**
      * It's as simple as a precondition check.
@@ -57,6 +62,9 @@ public interface KnowledgeRuntime {
      */
     @NonNull
     ClaimedScopeHandle claim(@NonNull KnowledgeKey<?> @NonNull ... keys);
+
+    @NonNull
+    ClaimedScopeHandle claim(@NonNull List<? extends @NonNull KnowledgeKey<?>> keys);
 
     @NonNull
     KnowledgeOwner owner();

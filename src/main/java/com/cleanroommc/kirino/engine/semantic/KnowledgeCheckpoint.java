@@ -5,34 +5,43 @@ import com.google.common.base.Preconditions;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import java.util.LinkedHashMap;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.Set;
 
 public final class KnowledgeCheckpoint {
 
-    private final Map<KnowledgeKey<?>, Change<?>> changes = new LinkedHashMap<>();
-    private final Set<String> unknownDomains = new LinkedHashSet<>();
+    private KnowledgeKey<?>[] keys = new KnowledgeKey<?>[4];
+    private Object[] values = new Object[4];
+    private int size;
+    private Set<String> unknownDomains;
 
     @CanIgnoreReturnValue
-    public <T> KnowledgeCheckpoint know(
-            @NonNull KnowledgeKey<T> key,
-            @NonNull T value) {
-
-        Preconditions.checkNotNull(key);
-        Preconditions.checkNotNull(value);
-
-        changes.put(key, Change.known(value));
-        return this;
+    @NonNull
+    public <T> KnowledgeCheckpoint know(@NonNull KnowledgeKey<T> key, @NonNull T value) {
+        return set(Preconditions.checkNotNull(key), Preconditions.checkNotNull(value));
     }
 
     @CanIgnoreReturnValue
     @NonNull
     public KnowledgeCheckpoint unknown(@NonNull KnowledgeKey<?> key) {
-        Preconditions.checkNotNull(key);
+        return set(Preconditions.checkNotNull(key), null);
+    }
 
-        changes.put(key, Change.unknown());
+    private KnowledgeCheckpoint set(KnowledgeKey<?> key, @Nullable Object value) {
+        for (int i = 0; i < size; i++) {
+            if (key.equals(keys[i])) {
+                values[i] = value;
+                return this;
+            }
+        }
+
+        if (size == keys.length) {
+            keys = Arrays.copyOf(keys, size * 2);
+            values = Arrays.copyOf(values, size * 2);
+        }
+        keys[size] = key;
+        values[size++] = value;
         return this;
     }
 
@@ -41,57 +50,32 @@ public final class KnowledgeCheckpoint {
     public KnowledgeCheckpoint unknownDomain(@NonNull String domain) {
         Preconditions.checkNotNull(domain);
 
+        if (unknownDomains == null) {
+            unknownDomains = new LinkedHashSet<>();
+        }
         unknownDomains.add(domain);
         return this;
     }
 
-    Map<KnowledgeKey<?>, Change<?>> changes() {
-        return changes;
+    @NonNull
+    public KnowledgeKey<?> @NonNull [] keys() {
+        return Arrays.copyOf(keys, size);
+    }
+
+    int size() {
+        return size;
+    }
+
+    KnowledgeKey<?> key(int index) {
+        return keys[index];
+    }
+
+    @Nullable
+    Object value(int index) {
+        return values[index];
     }
 
     Set<String> unknownDomains() {
-        return unknownDomains;
-    }
-
-    static final class Change<T> {
-
-        enum Kind {
-            KNOWN,
-            UNKNOWN
-        }
-
-        private final Kind kind;
-        private final T value;
-
-        private Change(@NonNull Kind kind, @Nullable T value) {
-            Preconditions.checkNotNull(kind);
-
-            this.kind = kind;
-            this.value = value;
-        }
-
-        @NonNull
-        static <T> Change<T> known(@NonNull T value) {
-            Preconditions.checkNotNull(value);
-
-            return new Change<>(Kind.KNOWN, value);
-        }
-
-        @NonNull
-        static <T> Change<T> unknown() {
-            return new Change<>(Kind.UNKNOWN, null);
-        }
-
-        @NonNull
-        Kind kind() {
-            return kind;
-        }
-
-        @NonNull
-        T value() {
-            Preconditions.checkState(kind == Kind.KNOWN, "Unknown change has no value.");
-
-            return value;
-        }
+        return unknownDomains == null ? Set.of() : unknownDomains;
     }
 }

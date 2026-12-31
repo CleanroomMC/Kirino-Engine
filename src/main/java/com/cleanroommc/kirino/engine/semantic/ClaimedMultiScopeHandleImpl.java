@@ -2,13 +2,15 @@ package com.cleanroommc.kirino.engine.semantic;
 
 import com.google.common.base.Preconditions;
 
-public final class ClaimedMultiScopeHandleImpl implements ClaimedScopeHandle {
+import java.util.List;
+
+final class ClaimedMultiScopeHandleImpl implements ClaimedScopeHandle {
 
     private final KnowledgeSupervisor supervisor;
-    private final KnowledgeKey<?>[] keys;
+    private final List<KnowledgeKey<?>> keys;
     private boolean released = false;
 
-    ClaimedMultiScopeHandleImpl(KnowledgeSupervisor supervisor, KnowledgeKey<?>[] keys) {
+    ClaimedMultiScopeHandleImpl(KnowledgeSupervisor supervisor, List<KnowledgeKey<?>> keys) {
         this.supervisor = supervisor;
         this.keys = keys;
     }

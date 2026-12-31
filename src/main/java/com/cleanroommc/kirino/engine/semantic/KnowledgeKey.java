@@ -10,6 +10,7 @@ public final class KnowledgeKey<T> {
     private final String domain;
     private final String name;
     private final Class<T> type;
+    private final int hash;
 
     private KnowledgeKey(
             @NonNull String domain,
@@ -23,6 +24,7 @@ public final class KnowledgeKey<T> {
         this.domain = domain;
         this.name = name;
         this.type = type;
+        this.hash = Objects.hash(domain, name, type);
     }
 
     @NonNull
@@ -58,14 +60,14 @@ public final class KnowledgeKey<T> {
             return false;
         }
 
-        return domain.equals(other.domain)
+        return hash == other.hash && domain.equals(other.domain)
                 && name.equals(other.name)
                 && type.equals(other.type);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(domain, name, type);
+        return hash;
     }
 
     @Override
