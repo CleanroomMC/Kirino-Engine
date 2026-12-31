@@ -2,6 +2,7 @@ package com.cleanroommc.kirino.ecs;
 
 import com.cleanroommc.anone.reveal.ReflectiveInvocation;
 import com.cleanroommc.kirino.ecs.api.CleanECSRuntime;
+import com.cleanroommc.kirino.ecs.api.ECSSessionKey;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
@@ -16,10 +17,7 @@ import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.invoke.MethodHandle;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -32,34 +30,19 @@ import java.util.concurrent.CompletionException;
  */
 final class RuntimeBootstrap {
 
-    @SuppressWarnings("FieldCanBeLocal")
-    private final StructRegistry structRegistry;
+    private final StructRegistry structRegistry = new StructRegistry();
+    private final FieldRegistry fieldRegistry = new FieldRegistry(structRegistry);
+    private final Logger logger;
+    private ComponentRegistry componentRegistry;
+    private JobRegistry jobRegistry;
 
-    @SuppressWarnings("FieldCanBeLocal")
-    private final FieldRegistry fieldRegistry;
-
-    @SuppressWarnings("FieldCanBeLocal")
-    private final ComponentRegistry componentRegistry;
-
-    private final EntityManager entityManager;
-
-    @SuppressWarnings("FieldCanBeLocal")
-    private final JobRegistry jobRegistry;
-
-    private final JobScheduler jobScheduler;
-
-    @SuppressWarnings("LoggingSimilarMessage")
-    private RuntimeBootstrap(EventBus eventBus, Logger logger) {
-        structRegistry = new StructRegistry();
-        fieldRegistry = new FieldRegistry(structRegistry);
-
+    private RuntimeBootstrap(Logger logger, List<String> structs) {
+        this.logger = logger;
         for (ScalarType type : ScalarType.values()) {
             fieldRegistry.registerFieldType(type.name().toLowerCase(Locale.ROOT), type.clazz, new FieldDef(type));
         }
 
-        StructScanningEvent structScanningEvent = new StructScanningEvent();
-        eventBus.post(structScanningEvent);
-        for (StructRegisterPlan plan : StructScanningHelper.scanStructClasses(structScanningEvent, fieldRegistry)) {
+        for (StructRegisterPlan plan : StructScanningHelper.scanStructClasses(structs, fieldRegistry)) {
             // struct class loading
             Class<?> structClass;
             try {
@@ -95,12 +78,11 @@ final class RuntimeBootstrap {
         for (Map.Entry<String, StructRegistry.Data> entry : structRegistry.getStructDataMap().entrySet()) {
             logger.debug("  - {}: {}", entry.getKey(), entry.getValue().getStructDef().toString(structRegistry));
         }
+    }
 
+    private void components(List<String> packages) {
         componentRegistry = new ComponentRegistry(fieldRegistry);
-
-        ComponentScanningEvent componentScanningEvent = new ComponentScanningEvent();
-        eventBus.post(componentScanningEvent);
-        for (ComponentRegisterPlan plan : ComponentScanningHelper.scanComponentClasses(componentScanningEvent, fieldRegistry)) {
+        for (ComponentRegisterPlan plan : ComponentScanningHelper.scanComponentClasses(packages, fieldRegistry)) {
             // component class loading
             Class<? extends CleanComponent> componentClass;
             try {
@@ -136,15 +118,10 @@ final class RuntimeBootstrap {
             logger.debug("  - {}: {}", entry.getKey(), data.componentDesc.toString(structRegistry));
             logger.debug("  - {}: {}", entry.getKey(), data.layout.columns());
         }
+    }
 
-        entityManager = new EntityManager(componentRegistry);
-
+    private void jobs(List<Class<? extends ParallelJob>> parallelJobs) {
         jobRegistry = new JobRegistry(componentRegistry);
-        jobScheduler = MethodHolder.newJobScheduler(new JobExecutor(jobRegistry, entityManager));
-
-        JobRegistrationEvent jobRegistrationEvent = new JobRegistrationEvent();
-        eventBus.post(jobRegistrationEvent);
-        List<Class<? extends ParallelJob>> parallelJobs = MethodHolder.getParallelJobs(jobRegistrationEvent);
         for (Class<? extends ParallelJob> clazz : parallelJobs) {
             jobRegistry.registerParallelJob(clazz);
             JobDefinition definition = Preconditions.checkNotNull(jobRegistry.getDefinition(clazz));
@@ -175,17 +152,31 @@ final class RuntimeBootstrap {
         }
     }
 
-    /**
-     * Creates the public runtime after all registration stages succeed.
-     *
-     * @param eventBus Event bus for the synchronous registration requests
-     * @param logger Bootstrap diagnostics
-     * @return The published runtime with prepared definitions
-     */
+    private CleanECSRuntime build() {
+        var manager = new EntityManager(componentRegistry);
+        return newRuntime(manager, new JobExecutor(jobRegistry, manager));
+    }
+
     @ReflectiveInvocation
-    static CleanECSRuntime create(EventBus eventBus, Logger logger) {
-        RuntimeBootstrap bootstrap = new RuntimeBootstrap(eventBus, logger);
-        return MethodHolder.newRuntime(bootstrap.entityManager, bootstrap.jobScheduler);
+    static Map<ECSSessionKey, CleanECSRuntime> create(EventBus eventBus, Logger logger, Set<ECSSessionKey> keys) {
+        var stages = new LinkedHashMap<ECSSessionKey, RuntimeBootstrap>();
+        var structs = new StructScanningEvent(keys);
+        eventBus.post(structs);
+        for (var key : keys) {
+            stages.put(key, new RuntimeBootstrap(logger, structs.registrations(key)));
+        }
+
+        var components = new ComponentScanningEvent(keys);
+        eventBus.post(components);
+        stages.forEach((key, stage) -> stage.components(components.registrations(key)));
+
+        var jobs = new JobRegistrationEvent(keys);
+        eventBus.post(jobs);
+        stages.forEach((key, stage) -> stage.jobs(jobs.registrations(key)));
+
+        var sessions = new LinkedHashMap<ECSSessionKey, CleanECSRuntime>();
+        stages.forEach((key, stage) -> sessions.put(key, stage.build()));
+        return Collections.unmodifiableMap(sessions);
     }
 
     static JobScheduler newJobScheduler(JobRegistry registry) {
@@ -222,21 +213,10 @@ final class RuntimeBootstrap {
 
         static {
             DELEGATE = new Delegate(
-                    Preconditions.checkNotNull(ReflectionUtils.getFieldGetter(
-                            JobRegistrationEvent.class, "parallelJobClasses", List.class)),
                     Preconditions.checkNotNull(ReflectionUtils.getConstructor(JobScheduler.class, Object.class)),
                     Preconditions.checkNotNull(ReflectionUtils.getConstructor(CleanECSRuntime.class,
                             com.cleanroommc.kirino.ecs.api.EntityManager.class, JobScheduler.class)),
                     Preconditions.checkNotNull(ReflectionUtils.getFieldGetter(JobScheduler.class, "executor", Object.class)));
-        }
-
-        @SuppressWarnings("unchecked")
-        private static List<Class<? extends ParallelJob>> getParallelJobs(JobRegistrationEvent jobRegistrationEvent) {
-            try {
-                return (List<Class<? extends ParallelJob>>) DELEGATE.parallelJobsGetter.invokeExact(jobRegistrationEvent);
-            } catch (Throwable e) {
-                throw new RuntimeException(e);
-            }
         }
 
         private static JobScheduler newJobScheduler(Object executor) {
@@ -270,7 +250,6 @@ final class RuntimeBootstrap {
         }
 
         private record Delegate(
-                MethodHandle parallelJobsGetter,
                 MethodHandle schedulerConstructor,
                 MethodHandle runtimeConstructor,
                 MethodHandle executorGetter) {

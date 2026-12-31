@@ -1,6 +1,8 @@
 package com.cleanroommc.kirino.ecs.apiconsumer;
 
 import com.cleanroommc.kirino.ecs.api.CleanECSRuntime;
+import com.cleanroommc.kirino.ecs.api.ECSSessionKey;
+import com.cleanroommc.kirino.ecs.api.ECSSessionProvider;
 import com.cleanroommc.kirino.ecs.api.EntityManager;
 import com.cleanroommc.kirino.ecs.api.job.JobScheduler;
 import com.cleanroommc.kirino.ecs.api.system.CleanSystem;
@@ -19,6 +21,7 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -37,6 +40,19 @@ class FlowBindingApiTest {
 
         World(CleanECSRuntime runtime) {
             super(runtime.entityManager, runtime.jobScheduler);
+        }
+
+        World(ECSSessionProvider sessions) {
+            super(sessions);
+        }
+
+        void checkSession(ECSSessionKey key, CleanECSRuntime expected) {
+            assertSame(expected.entityManager, entityManager(key));
+            assertSame(expected.jobScheduler, jobScheduler(key));
+        }
+
+        void flush(ECSSessionKey key) {
+            flushECS(key);
         }
 
         @Override
@@ -109,6 +125,58 @@ class FlowBindingApiTest {
             runtime.entityManager.flush();
             builder.build().execute();
             assertEquals(1, replacement.readComponent(RuntimeApiTest.Value.class).orElseThrow().value);
+        }
+    }
+
+    @Test
+    void testNamedSessionIsolation() throws Exception {
+        try (var first = RuntimeApiTest.runtime(home); var second = first.newSession()) {
+            var key = new ECSSessionKey("test:second");
+            var sessions = Map.of(ECSSessionKey.DEFAULT, first, key, second);
+            var world = new World(sessions::get);
+            world.checkSession(ECSSessionKey.DEFAULT, first);
+            world.checkSession(key, second);
+
+            var pending = first.entityManager.createEntity(new RuntimeApiTest.Value());
+            var entity = second.entityManager.createEntity(new RuntimeApiTest.Value());
+            world.flush(key);
+            assertTrue(entity.isAlive());
+            assertFalse(pending.isAlive());
+
+            var gate = new CompletableFuture<Void>();
+            var named = SingleFlow.newBuilder(world, key, ShadowedStep.class)
+                    .addTransition(new ShadowedStep(second, gate), SingleFlow.START_NODE, SingleFlow.END_NODE).build();
+            var defaults = world.newSingleFlowBuilder(Step.class)
+                    .addTransition(new Step(first), SingleFlow.START_NODE, SingleFlow.END_NODE).build();
+            var result = named.executeAsync(Runnable::run);
+            try {
+                world.update();
+                defaults.execute();
+                assertEquals(1, pending.readComponent(RuntimeApiTest.Value.class).orElseThrow().value);
+                assertFalse(result.isDone());
+            } finally {
+                gate.complete(null);
+            }
+
+            result.join();
+            assertEquals(1, entity.readComponent(RuntimeApiTest.Value.class).orElseThrow().value);
+            second.reset();
+            assertThrows(IllegalStateException.class, named::execute);
+            defaults.execute();
+            assertEquals(2, pending.readComponent(RuntimeApiTest.Value.class).orElseThrow().value);
+        }
+    }
+
+    @Test
+    void testSessionLookup() throws Exception {
+        try (var runtime = RuntimeApiTest.runtime(home)) {
+            var world = new World(runtime);
+            var key = new ECSSessionKey("test:unknown");
+            world.checkSession(ECSSessionKey.DEFAULT, runtime);
+            assertThrows(IllegalArgumentException.class, () -> world.flush(key));
+            assertThrows(IllegalArgumentException.class, () -> world.newSingleFlowBuilder(key, Step.class));
+            assertThrows(NullPointerException.class, () -> world.flush(null));
+            assertThrows(IllegalArgumentException.class, () -> new World(ignored -> null));
         }
     }
 

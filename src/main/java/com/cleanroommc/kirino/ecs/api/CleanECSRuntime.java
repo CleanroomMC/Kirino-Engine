@@ -16,6 +16,10 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.invoke.MethodHandle;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -28,7 +32,7 @@ import static com.cleanroommc.anone.canon.CallPosition.ANYWHERE;
  * work and drains accepted jobs and flows. Reset and close both wait for this drain
  * before cleaning up on the calling thread.</p>
  */
-public final class CleanECSRuntime implements AutoCloseable {
+public final class CleanECSRuntime implements ECSSession, AutoCloseable {
 
     /**
      * Describes admission and cleanup state for this runtime.
@@ -68,6 +72,18 @@ public final class CleanECSRuntime implements AutoCloseable {
         this.jobScheduler = Preconditions.checkNotNull(jobScheduler);
     }
 
+    @NonNull
+    @Override
+    public EntityManager entityManager() {
+        return entityManager;
+    }
+
+    @NonNull
+    @Override
+    public JobScheduler jobScheduler() {
+        return jobScheduler;
+    }
+
     /**
      * Creates a runtime and discovers its component, struct, and job definitions.
      *
@@ -79,7 +95,19 @@ public final class CleanECSRuntime implements AutoCloseable {
      */
     @NonNull
     public static CleanECSRuntime create(@NonNull EventBus eventBus, @NonNull Logger logger) {
-        return MethodHolder.create(Preconditions.checkNotNull(eventBus), Preconditions.checkNotNull(logger));
+        return createSessions(eventBus, logger, Set.of(ECSSessionKey.DEFAULT)).get(ECSSessionKey.DEFAULT);
+    }
+
+    @NonNull
+    public static  Map<ECSSessionKey, CleanECSRuntime> createSessions(
+            @NonNull EventBus eventBus,
+            @NonNull Logger logger,
+            @NonNull Set<ECSSessionKey> keys) {
+
+        var sessions = Collections.unmodifiableSet(new LinkedHashSet<>(Preconditions.checkNotNull(keys)));
+        Preconditions.checkArgument(sessions.contains(ECSSessionKey.DEFAULT), "Missing default ECS session.");
+
+        return MethodHolder.create(Preconditions.checkNotNull(eventBus), Preconditions.checkNotNull(logger), sessions);
     }
 
     /**
@@ -181,7 +209,7 @@ public final class CleanECSRuntime implements AutoCloseable {
                 Class<?> bootstrap = Class.forName("com.cleanroommc.kirino.ecs.RuntimeBootstrap");
                 DELEGATE = new Delegate(
                         Preconditions.checkNotNull(
-                                ReflectionUtils.getMethod(bootstrap, "create", CleanECSRuntime.class, EventBus.class, Logger.class)),
+                                ReflectionUtils.getMethod(bootstrap, "create", Map.class, EventBus.class, Logger.class, Set.class)),
                         Preconditions.checkNotNull(
                                 ReflectionUtils.getMethod(bootstrap, "state", State.class, EntityManager.class)),
                         Preconditions.checkNotNull(
@@ -189,16 +217,16 @@ public final class CleanECSRuntime implements AutoCloseable {
                         Preconditions.checkNotNull(
                                 ReflectionUtils.getMethod(bootstrap, "finish", void.class, EntityManager.class, boolean.class)),
                         Preconditions.checkNotNull(
-                                ReflectionUtils.getMethod(bootstrap, "newSession", CleanECSRuntime.class,
-                                        EntityManager.class, JobScheduler.class)));
+                                ReflectionUtils.getMethod(bootstrap, "newSession", CleanECSRuntime.class, EntityManager.class, JobScheduler.class)));
             } catch (ClassNotFoundException failure) {
                 throw new ExceptionInInitializerError(failure);
             }
         }
 
-        private static CleanECSRuntime create(EventBus events, Logger logger) {
+        @SuppressWarnings("unchecked")
+        private static Map<ECSSessionKey, CleanECSRuntime> create(EventBus events, Logger logger, Set<ECSSessionKey> keys) {
             try {
-                return (CleanECSRuntime) DELEGATE.create.invokeExact(events, logger);
+                return (Map<ECSSessionKey, CleanECSRuntime>) DELEGATE.create.invokeExact(events, logger, keys);
             } catch (Throwable failure) {
                 Throwables.throwIfUnchecked(failure);
                 throw new CompletionException(failure);

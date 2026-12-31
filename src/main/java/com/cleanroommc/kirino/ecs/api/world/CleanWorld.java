@@ -1,6 +1,9 @@
 package com.cleanroommc.kirino.ecs.api.world;
 
 import com.cleanroommc.anone.canon.MustNotCallAt;
+import com.cleanroommc.kirino.ecs.api.ECSSession;
+import com.cleanroommc.kirino.ecs.api.ECSSessionKey;
+import com.cleanroommc.kirino.ecs.api.ECSSessionProvider;
 import com.cleanroommc.kirino.ecs.api.EntityManager;
 import com.cleanroommc.kirino.ecs.api.entity.callback.EntityCreateCallback;
 import com.cleanroommc.kirino.ecs.api.entity.callback.EntityCreateCallback.ValidationAware;
@@ -12,6 +15,8 @@ import com.cleanroommc.kirino.ecs.api.system.exegraph.SystemExeFlowGraph.Builder
 import com.google.common.base.Preconditions;
 import org.jspecify.annotations.NonNull;
 
+import java.util.Map;
+
 import static com.cleanroommc.anone.canon.CallPosition.ANYWHERE;
 
 /**
@@ -19,14 +24,12 @@ import static com.cleanroommc.anone.canon.CallPosition.ANYWHERE;
  */
 public abstract class CleanWorld {
 
-    /**
-     * Entity manager used by the world and its flows.
-     */
-    protected final @NonNull EntityManager entityManager;
+    private record Services(@NonNull EntityManager entityManager, @NonNull JobScheduler jobScheduler) implements ECSSession {
+    }
 
-    /**
-     * Scheduler used by the world and its flows.
-     */
+    private final ECSSessionProvider sessions;
+
+    protected final @NonNull EntityManager entityManager;
     protected final @NonNull JobScheduler jobScheduler;
 
     /**
@@ -37,8 +40,32 @@ public abstract class CleanWorld {
      * @throws NullPointerException If either service is null
      */
     public CleanWorld(@NonNull EntityManager entityManager, @NonNull JobScheduler jobScheduler) {
-        this.entityManager = Preconditions.checkNotNull(entityManager);
-        this.jobScheduler = Preconditions.checkNotNull(jobScheduler);
+        this(Map.of(ECSSessionKey.DEFAULT, new Services(entityManager, jobScheduler))::get);
+    }
+
+    public CleanWorld(@NonNull ECSSessionProvider sessions) {
+        this.sessions = Preconditions.checkNotNull(sessions);
+        var defaults = ecs(ECSSessionKey.DEFAULT);
+        entityManager = Preconditions.checkNotNull(defaults.entityManager());
+        jobScheduler = Preconditions.checkNotNull(defaults.jobScheduler());
+    }
+
+    @NonNull
+    protected final ECSSession ecs(@NonNull ECSSessionKey key) {
+        var session = sessions.session(Preconditions.checkNotNull(key));
+        Preconditions.checkArgument(session != null, "Unknown ECS session \"%s\".", key.name());
+
+        return session;
+    }
+
+    @NonNull
+    protected final EntityManager entityManager(@NonNull ECSSessionKey key) {
+        return ecs(key).entityManager();
+    }
+
+    @NonNull
+    protected final JobScheduler jobScheduler(@NonNull ECSSessionKey key) {
+        return ecs(key).jobScheduler();
     }
 
     /**
@@ -51,8 +78,15 @@ public abstract class CleanWorld {
         entityManager.flush();
     }
 
+    @MustNotCallAt(
+            position = ANYWHERE,
+            scopeRoot = {EntityCreateCallback.class, ValidationAware.class, EntityDestroyCallback.class})
+    protected final void flushECS(@NonNull ECSSessionKey key) {
+        entityManager(key).flush();
+    }
+
     /**
-     * Creates a single-system builder bound to this world's ECS services.
+     * Creates a single-system builder bound to this world's default ECS session.
      *
      * @param type Exact type of the system instance added to the builder
      * @param <T> System type
@@ -64,6 +98,16 @@ public abstract class CleanWorld {
             @NonNull Class<@NonNull T> type) {
 
         return CleanSystem.newSingleFlowBuilder(entityManager, jobScheduler, type);
+    }
+
+    @NonNull
+    public final <T extends CleanSystem> Builder<@NonNull SingleFlow<@NonNull T>> newSingleFlowBuilder(
+            @NonNull ECSSessionKey key,
+            @NonNull Class<@NonNull T> type) {
+
+        var session = ecs(key);
+
+        return CleanSystem.newSingleFlowBuilder(session.entityManager(), session.jobScheduler(), type);
     }
 
     /**

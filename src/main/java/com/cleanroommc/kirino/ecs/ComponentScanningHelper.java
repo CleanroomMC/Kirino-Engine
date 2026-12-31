@@ -2,8 +2,8 @@ package com.cleanroommc.kirino.ecs;
 
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.component.scan.CleanComponentSignature;
+import com.cleanroommc.kirino.ecs.api.ECSSessionKey;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
-import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import io.github.classgraph.ClassInfo;
 import io.github.classgraph.FieldInfo;
@@ -12,7 +12,6 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-import java.lang.invoke.MethodHandle;
 import java.util.*;
 
 /**
@@ -80,10 +79,12 @@ final class ComponentScanningHelper {
             ComponentScanningEvent event,
             FieldRegistry fieldRegistry) {
 
-        Preconditions.checkNotNull(event);
+        return scanComponentClasses(Preconditions.checkNotNull(event).registrations(ECSSessionKey.DEFAULT), fieldRegistry);
+    }
+
+    static List<ComponentRegisterPlan> scanComponentClasses(List<String> scanPackageNames, FieldRegistry fieldRegistry) {
         Preconditions.checkNotNull(fieldRegistry);
 
-        List<String> scanPackageNames = MethodHolder.getScanPackageNames(event);
         return ClassScanUtils.scan(scanPackageNames, CleanComponentSignature.class.getName(), classes -> {
             Map<String, ObjectArrayList<FieldInfo>> components = new Object2ObjectAVLTreeMap<>();
             for (ClassInfo owner : classes.values()) {
@@ -94,27 +95,5 @@ final class ComponentScanningHelper {
 
             return generatePlans(components, fieldRegistry);
         });
-    }
-
-    private static final class MethodHolder {
-
-        private static final Delegate DELEGATE;
-
-        static {
-            DELEGATE = new Delegate(Preconditions.checkNotNull(
-                    ReflectionUtils.getFieldGetter(ComponentScanningEvent.class, "scanPackageNames", List.class)));
-        }
-
-        @SuppressWarnings("unchecked")
-        private static List<String> getScanPackageNames(ComponentScanningEvent event) {
-            try {
-                return (List<String>) DELEGATE.scanPackageNamesGetter.invokeExact(event);
-            } catch (Throwable e) {
-                throw new RuntimeException(e);
-            }
-        }
-
-        private record Delegate(MethodHandle scanPackageNamesGetter) {
-        }
     }
 }

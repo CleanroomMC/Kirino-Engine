@@ -1,33 +1,28 @@
 package com.cleanroommc.kirino.ecs.api.component.scan.event;
 
-import com.cleanroommc.anone.reveal.ReflectiveAccess;
-import com.google.common.base.Preconditions;
-import net.minecraftforge.fml.common.eventhandler.Event;
+import com.cleanroommc.kirino.ecs.api.ECSRegistrationEvent;
+import com.cleanroommc.kirino.ecs.api.ECSSessionKey;
 import org.jspecify.annotations.NonNull;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Set;
 
 /**
  * Collects packages to search for ECS component declarations during runtime creation.
  */
-public final class ComponentScanningEvent extends Event {
+public final class ComponentScanningEvent extends ECSRegistrationEvent<String> {
 
-    /**
-     * Package names consumed by the scanner after event dispatch.
-     */
-    @ReflectiveAccess
-    private final List<String> scanPackageNames = new ArrayList<>();
+    public ComponentScanningEvent() {
+    }
 
-    /**
-     * Adds a package to this scan request during event dispatch.
-     *
-     * @param packageName Java package name to scan recursively
-     * @throws NullPointerException If the package name is null
-     */
+    public ComponentScanningEvent(@NonNull Set<ECSSessionKey> sessions) {
+        super(sessions);
+    }
+
     public void register(@NonNull String packageName) {
-        Preconditions.checkNotNull(packageName);
+        register(ECSSessionKey.DEFAULT, packageName);
+    }
 
-        scanPackageNames.add(packageName);
+    public void register(@NonNull ECSSessionKey session, @NonNull String packageName) {
+        add(session, packageName);
     }
 }

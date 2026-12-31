@@ -1,34 +1,29 @@
 package com.cleanroommc.kirino.ecs.api.job.event;
 
-import com.cleanroommc.anone.reveal.ReflectiveAccess;
+import com.cleanroommc.kirino.ecs.api.ECSRegistrationEvent;
+import com.cleanroommc.kirino.ecs.api.ECSSessionKey;
 import com.cleanroommc.kirino.ecs.api.job.ParallelJob;
-import com.google.common.base.Preconditions;
-import net.minecraftforge.fml.common.eventhandler.Event;
 import org.jspecify.annotations.NonNull;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Set;
 
 /**
  * Collects parallel job classes during runtime bootstrap after component schemas are prepared.
  */
-public class JobRegistrationEvent extends Event {
+public class JobRegistrationEvent extends ECSRegistrationEvent<Class<? extends ParallelJob>> {
 
-    /**
-     * Job classes validated by the runtime after event dispatch.
-     */
-    @ReflectiveAccess
-    private final List<Class<? extends ParallelJob>> parallelJobClasses = new ArrayList<>();
+    public JobRegistrationEvent() {
+    }
 
-    /**
-     * Submits a job class for validation during bootstrap.
-     *
-     * @param parallelJobClass Concrete job class with a public no-argument constructor
-     * @throws NullPointerException If the class is null
-     */
-    public void register(@NonNull Class<? extends @NonNull ParallelJob> parallelJobClass) {
-        Preconditions.checkNotNull(parallelJobClass);
+    public JobRegistrationEvent(@NonNull Set<ECSSessionKey> sessions) {
+        super(sessions);
+    }
 
-        parallelJobClasses.add(parallelJobClass);
+    public void register(@NonNull Class<? extends ParallelJob> parallelJobClass) {
+        register(ECSSessionKey.DEFAULT, parallelJobClass);
+    }
+
+    public void register(@NonNull ECSSessionKey session, @NonNull Class<? extends ParallelJob> parallelJobClass) {
+        add(session, parallelJobClass);
     }
 }

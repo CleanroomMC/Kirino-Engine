@@ -1,15 +1,14 @@
 package com.cleanroommc.kirino.ecs;
 
 import com.cleanroommc.kirino.ecs.api.component.scan.CleanStructSignature;
+import com.cleanroommc.kirino.ecs.api.ECSSessionKey;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
-import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import io.github.classgraph.ClassInfo;
 import io.github.classgraph.FieldInfo;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
-import java.lang.invoke.MethodHandle;
 import java.util.*;
 
 /**
@@ -85,10 +84,12 @@ final class StructScanningHelper {
             StructScanningEvent event,
             FieldRegistry fieldRegistry) {
 
-        Preconditions.checkNotNull(event);
+        return scanStructClasses(Preconditions.checkNotNull(event).registrations(ECSSessionKey.DEFAULT), fieldRegistry);
+    }
+
+    static List<StructRegisterPlan> scanStructClasses(List<String> scanPackageNames, FieldRegistry fieldRegistry) {
         Preconditions.checkNotNull(fieldRegistry);
 
-        List<String> scanPackageNames = MethodHolder.getScanPackageNames(event);
         return ClassScanUtils.scan(scanPackageNames, CleanStructSignature.class.getName(), classes -> {
             Map<String, List<FieldInfo>> structs = new TreeMap<>();
             for (ClassInfo owner : classes.values()) {
@@ -97,27 +98,5 @@ final class StructScanningHelper {
 
             return generatePlans(structs, fieldRegistry);
         });
-    }
-
-    private static final class MethodHolder {
-
-        private static final Delegate DELEGATE;
-
-        static {
-            DELEGATE = new Delegate(Preconditions.checkNotNull(
-                    ReflectionUtils.getFieldGetter(StructScanningEvent.class, "scanPackageNames", List.class)));
-        }
-
-        @SuppressWarnings("unchecked")
-        private static List<String> getScanPackageNames(StructScanningEvent event) {
-            try {
-                return (List<String>) DELEGATE.scanPackageNamesGetter.invokeExact(event);
-            } catch (Throwable e) {
-                throw new RuntimeException(e);
-            }
-        }
-
-        private record Delegate(MethodHandle scanPackageNamesGetter) {
-        }
     }
 }

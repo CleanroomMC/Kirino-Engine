@@ -1,6 +1,7 @@
 package com.cleanroommc.kirino.ecs.api.system.exegraph;
 
 import com.cleanroommc.anone.reveal.ReflectiveInvocation;
+import com.cleanroommc.kirino.ecs.api.ECSSessionKey;
 import com.cleanroommc.kirino.ecs.api.system.CleanSystem;
 import com.cleanroommc.kirino.ecs.api.world.CleanWorld;
 import com.google.common.base.Preconditions;
@@ -83,5 +84,14 @@ public final class SingleFlow<TSys extends CleanSystem> implements SystemExeFlow
             @NonNull Class<@NonNull T> clazz) {
 
         return Preconditions.checkNotNull(world).newSingleFlowBuilder(Preconditions.checkNotNull(clazz));
+    }
+
+    @NonNull
+    public static <T extends CleanSystem> Builder<@NonNull SingleFlow<@NonNull T>> newBuilder(
+            @NonNull CleanWorld world,
+            @NonNull ECSSessionKey key,
+            @NonNull Class<@NonNull T> clazz) {
+
+        return Preconditions.checkNotNull(world).newSingleFlowBuilder(key, clazz);
     }
 }
