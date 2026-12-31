@@ -274,15 +274,6 @@ public final class McTtfFontManager {
                 key.style(),
                 loggerName);
 
-        ByteBuffer buffer = MemoryUtil.memAlloc(bytes.length);
-
-        try {
-            buffer.put(bytes);
-            buffer.flip();
-            return buffer;
-        } catch (RuntimeException | Error e) {
-            MemoryUtil.memFree(buffer);
-            throw e;
-        }
+        return MemoryUtil.memAlloc(bytes.length).put(bytes).flip();
     }
 }

@@ -20,7 +20,10 @@ public interface FramebufferAttachment {
     AttachmentKind kind();
 
     /**
-     * Resizes the backing storage using target-bound or DSA path.
+     * Resizes the backing storage.
+     *
+     * <p>Note: The target-bound path binds zero to the texture or renderbuffer target after resize.
+     * Callers that need the previous binding must track and restore it themselves.</p>
      *
      * @param fboID This is only needed for the DSA path
      */

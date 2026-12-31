@@ -122,7 +122,8 @@ public final class ShaderMeta {
     /**
      * e.g.
      * <pre>{@code
-     * struct Light {
+     * struct Light
+     * {
      *     vec3 position;
      *     float intensity;
      * } light;
@@ -176,7 +177,8 @@ public final class ShaderMeta {
     /**
      * e.g.
      * <pre>{@code
-     * layout(std140, binding = 0) uniform Camera {
+     * layout(std140, binding = 0) uniform Camera
+     * {
      *     mat4 viewProjection;
      * } camera;
      * }</pre>
@@ -345,7 +347,8 @@ public final class ShaderMeta {
     /**
      * e.g.
      * <pre>{@code
-     * subroutine(Shade) vec4 shadeNormal(vec3 normal) {
+     * subroutine(Shade) vec4 shadeNormal(vec3 normal)
+     * {
      *     return vec4(normal, 1.0);
      * }
      * }</pre>
