@@ -5,8 +5,8 @@ import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
 import com.cleanroommc.kirino.ecs.api.entity.callback.EntityDestroyContext;
-import com.cleanroommc.kirino.engine.render.usage.ecs.component.ChunkComponent;
-import com.cleanroommc.kirino.engine.render.usage.ecs.component.MeshletComponent;
+import com.cleanroommc.kirino.ecs.fixture.LegacyChunk;
+import com.cleanroommc.kirino.ecs.fixture.LegacyMeshlet;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import net.minecraftforge.fml.relauncher.Side;
@@ -46,7 +46,7 @@ public class CallbackFieldReadBenchmark {
         }
 
         StructScanningEvent structEvent = new StructScanningEvent();
-        structEvent.register("com.cleanroommc.kirino.engine.render.usage.ecs.struct");
+        structEvent.register("com.cleanroommc.kirino.ecs.fixture");
         for (var plan : StructScanningHelper.scanStructClasses(structEvent, fields)) {
             Class<?> type = Class.forName(plan.structClass());
             structs.registerStructType(plan.structName(), type, plan.memberLayout(), plan.structDef());
@@ -57,7 +57,7 @@ public class CallbackFieldReadBenchmark {
         fields.lock();
         ComponentRegistry registry = new ComponentRegistry(fields);
         ComponentScanningEvent componentEvent = new ComponentScanningEvent();
-        componentEvent.register("com.cleanroommc.kirino.engine.render.usage.ecs.component");
+        componentEvent.register("com.cleanroommc.kirino.ecs.fixture");
         for (var plan : ComponentScanningHelper.scanComponentClasses(componentEvent, fields)) {
             @SuppressWarnings("unchecked")
             Class<? extends CleanComponent> type = (Class<? extends CleanComponent>) Class.forName(plan.componentClass());
@@ -67,11 +67,11 @@ public class CallbackFieldReadBenchmark {
         registry.lock();
         CleanComponent value;
         if (shape.equals("meshlet")) {
-            MeshletComponent meshlet = new MeshletComponent();
+            LegacyMeshlet meshlet = new LegacyMeshlet();
             meshlet.meshletId = 1000;
             value = meshlet;
         } else {
-            ChunkComponent chunk = new ChunkComponent();
+            LegacyChunk chunk = new LegacyChunk();
             chunk.chunkPosX = 1000;
             chunk.chunkPosY = 2;
             chunk.chunkPosZ = 3;
@@ -90,21 +90,21 @@ public class CallbackFieldReadBenchmark {
     @Benchmark
     public int fullComponent() {
         if (shape.equals("meshlet")) {
-            return context.getComponent(MeshletComponent.class).meshletId;
+            return context.getComponent(LegacyMeshlet.class).meshletId;
         }
 
-        ChunkComponent chunk = context.getComponent(ChunkComponent.class);
+        LegacyChunk chunk = context.getComponent(LegacyChunk.class);
         return chunk.chunkPosX + chunk.chunkPosY + chunk.chunkPosZ;
     }
 
     @Benchmark
     public int directField() {
         if (shape.equals("meshlet")) {
-            return context.getInt(MeshletComponent.class, MESHLET_ID);
+            return context.getInt(LegacyMeshlet.class, MESHLET_ID);
         }
 
-        return context.getInt(ChunkComponent.class, CHUNK_X) + context.getInt(ChunkComponent.class, CHUNK_Y)
-                + context.getInt(ChunkComponent.class, CHUNK_Z);
+        return context.getInt(LegacyChunk.class, CHUNK_X) + context.getInt(LegacyChunk.class, CHUNK_Y)
+                + context.getInt(LegacyChunk.class, CHUNK_Z);
     }
 
     private static final class MethodHolder {

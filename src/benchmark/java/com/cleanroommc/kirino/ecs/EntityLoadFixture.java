@@ -4,7 +4,7 @@ import com.cleanroommc.common.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
-import com.cleanroommc.kirino.engine.render.usage.ecs.component.MeshletComponent;
+import com.cleanroommc.kirino.ecs.fixture.LegacyMeshlet;
 import net.minecraftforge.fml.relauncher.Side;
 
 import java.util.Locale;
@@ -27,7 +27,7 @@ final class EntityLoadFixture {
 
         if (schema.equals("meshlet")) {
             StructScanningEvent event = new StructScanningEvent();
-            event.register("com.cleanroommc.kirino.engine.render.usage.ecs.struct");
+            event.register("com.cleanroommc.kirino.ecs.fixture");
             for (var plan : StructScanningHelper.scanStructClasses(event, fields)) {
                 Class<?> type = Class.forName(plan.structClass());
                 structs.registerStructType(plan.structName(), type, plan.memberLayout(), plan.structDef());
@@ -43,16 +43,16 @@ final class EntityLoadFixture {
         registry.registerComponent("allocation_marker", Marker.class, new MemberLayout());
         if (schema.equals("meshlet")) {
             ComponentScanningEvent event = new ComponentScanningEvent();
-            event.register("com.cleanroommc.kirino.engine.render.usage.ecs.component");
+            event.register("com.cleanroommc.kirino.ecs.fixture");
             for (var plan : ComponentScanningHelper.scanComponentClasses(event, fields)) {
                 registry.registerComponent(plan.componentName(), Class.forName(plan.componentClass()).asSubclass(CleanComponent.class),
                         plan.memberLayout(), plan.fieldTypeNames());
             }
 
-            MeshletComponent meshlet = new MeshletComponent();
+            LegacyMeshlet meshlet = new LegacyMeshlet();
             meshlet.meshletId = 713;
             payload = new CleanComponent[]{meshlet};
-            type = MeshletComponent.class;
+            type = LegacyMeshlet.class;
             idField = "meshletId";
         } else {
             Small small = new Small();
