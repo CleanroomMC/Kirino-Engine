@@ -2,7 +2,13 @@ package com.cleanroommc.kirino.engine.render.core.gl.semantic;
 
 import com.cleanroommc.kirino.engine.render.core.pipeline.state.PipelineStateObject;
 import com.cleanroommc.kirino.engine.semantic.KnowledgeKey;
+import com.cleanroommc.kirino.gl.binding.BindingPlan;
+import com.cleanroommc.kirino.gl.binding.BindingSet;
+import com.google.common.base.Preconditions;
 import org.joml.Vector4i;
+import org.jspecify.annotations.NonNull;
+
+import java.util.Locale;
 
 /**
  * This is meant to be only a subset of OpenGL, but this is strictly a superset of {@link PipelineStateObject}.
@@ -10,6 +16,15 @@ import org.joml.Vector4i;
 public final class GLKnowledgeKeys {
 
     private GLKnowledgeKeys() {
+    }
+
+    @NonNull
+    public static KnowledgeKey<BindingSet.Resource> binding(BindingPlan.@NonNull Target target, int unit) {
+        Preconditions.checkNotNull(target);
+        Preconditions.checkArgument(unit >= 0, "Binding unit must be nonnegative.");
+
+        String namespace = target.name().toLowerCase(Locale.ROOT);
+        return KnowledgeKey.of("gl", "binding." + namespace + "." + unit, BindingSet.Resource.class);
     }
 
     public static final KnowledgeKey<Integer> SHADER_PROGRAM = KnowledgeKey.of(
@@ -37,6 +52,11 @@ public final class GLKnowledgeKeys {
             "buffer.draw_indirect",
             Integer.class);
 
+    public static final KnowledgeKey<Integer> PARAMETER_BUFFER = KnowledgeKey.of(
+            "gl",
+            "buffer.parameter",
+            Integer.class);
+
     public static final KnowledgeKey<Integer> FBO_DRAW = KnowledgeKey.of(
             "gl",
             "framebuffer.draw",
@@ -61,6 +81,11 @@ public final class GLKnowledgeKeys {
             "gl",
             "scissor.box",
             Vector4i.class);
+
+    public static final KnowledgeKey<Integer> CLIP_DEPTH_MODE = KnowledgeKey.of(
+            "gl",
+            "clip.depth_mode",
+            Integer.class);
 
     public static final KnowledgeKey<Boolean> DEPTH = KnowledgeKey.of(
             "gl",
