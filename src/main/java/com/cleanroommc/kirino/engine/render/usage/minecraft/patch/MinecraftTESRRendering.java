@@ -1,5 +1,6 @@
 package com.cleanroommc.kirino.engine.render.usage.minecraft.patch;
 
+import com.cleanroommc.cleanroom.util.Mapping;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import net.minecraft.block.state.IBlockState;
@@ -131,7 +132,7 @@ public class MinecraftTESRRendering {
         static final MethodHandle DAMAGED_BLOCKS_GETTER;
 
         static {
-            DAMAGED_BLOCKS_GETTER = ReflectionUtils.getFieldGetter(RenderGlobal.class, "damagedBlocks", "field_72738_E", Map.class);
+            DAMAGED_BLOCKS_GETTER = ReflectionUtils.getFieldGetter(RenderGlobal.class, Mapping.name("damagedBlocks", "field_72738_E"), Map.class);
 
             Preconditions.checkNotNull(DAMAGED_BLOCKS_GETTER);
         }

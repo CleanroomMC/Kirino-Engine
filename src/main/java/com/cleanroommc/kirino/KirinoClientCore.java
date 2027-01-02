@@ -1,6 +1,7 @@
 package com.cleanroommc.kirino;
 
 import com.cleanroommc.cleanroom.event.EventSubscription;
+import com.cleanroommc.cleanroom.util.Mapping;
 import com.cleanroommc.kirino.config.KirinoConfig;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
@@ -568,18 +569,18 @@ public final class KirinoClientCore {
 
         static {
             DELEGATE = new EntityRendererDelegate(
-                    ReflectionUtils.getMethod(EntityRenderer.class, "setupCameraTransform", "func_78479_a(FI)V", void.class, float.class, int.class),
-                    ReflectionUtils.getMethod(EntityRenderer.class, "updateFogColor", "func_78466_h(F)V", void.class, float.class),
-                    ReflectionUtils.getMethod(EntityRenderer.class, "setupFog", "func_78468_a(IF)V", void.class, int.class, float.class),
-                    ReflectionUtils.getMethod(EntityRenderer.class, "getFOVModifier", "func_78481_a(FZ)F", float.class, float.class, boolean.class),
-                    ReflectionUtils.getMethod(EntityRenderer.class, "renderCloudsCheck", "func_180437_a(Lnet/minecraft/client/renderer/RenderGlobal,FIDDD)V", void.class, RenderGlobal.class, float.class, int.class, double.class, double.class, double.class),
-                    ReflectionUtils.getMethod(EntityRenderer.class, "isDrawBlockOutline", "func_175070_n()Z", boolean.class),
-                    ReflectionUtils.getMethod(EntityRenderer.class, "updateLightmap", "func_78472_g(F)V", void.class, float.class),
-                    ReflectionUtils.getMethod(EntityRenderer.class, "renderRainSnow", "func_78474_d(F)V", void.class, float.class),
-                    ReflectionUtils.getMethod(EntityRenderer.class, "renderHand", "func_78476_b(FI)V", void.class, float.class, int.class),
-                    ReflectionUtils.getFieldGetter(EntityRenderer.class, "farPlaneDistance", "field_78530_s", float.class),
-                    ReflectionUtils.getFieldGetter(EntityRenderer.class, "debugView", "field_175078_W", boolean.class),
-                    ReflectionUtils.getFieldGetter(EntityRenderer.class, "renderHand", "field_175074_C", boolean.class));
+                    ReflectionUtils.getMethod(EntityRenderer.class, Mapping.name("setupCameraTransform", "func_78479_a"), void.class, float.class, int.class),
+                    ReflectionUtils.getMethod(EntityRenderer.class, Mapping.name("updateFogColor", "func_78466_h"), void.class, float.class),
+                    ReflectionUtils.getMethod(EntityRenderer.class, Mapping.name("setupFog", "func_78468_a"), void.class, int.class, float.class),
+                    ReflectionUtils.getMethod(EntityRenderer.class, Mapping.name("getFOVModifier", "func_78481_a"), float.class, float.class, boolean.class),
+                    ReflectionUtils.getMethod(EntityRenderer.class, Mapping.name("renderCloudsCheck", "func_180437_a"), void.class, RenderGlobal.class, float.class, int.class, double.class, double.class, double.class),
+                    ReflectionUtils.getMethod(EntityRenderer.class, Mapping.name("isDrawBlockOutline", "func_175070_n"), boolean.class),
+                    ReflectionUtils.getMethod(EntityRenderer.class, Mapping.name("updateLightmap", "func_78472_g"), void.class, float.class),
+                    ReflectionUtils.getMethod(EntityRenderer.class, Mapping.name("renderRainSnow", "func_78474_d"), void.class, float.class),
+                    ReflectionUtils.getMethod(EntityRenderer.class, Mapping.name("renderHand", "func_78476_b"), void.class, float.class, int.class),
+                    ReflectionUtils.getFieldGetter(EntityRenderer.class, Mapping.name("farPlaneDistance", "field_78530_s"), float.class),
+                    ReflectionUtils.getFieldGetter(EntityRenderer.class, Mapping.name("debugView", "field_175078_W"), boolean.class),
+                    ReflectionUtils.getFieldGetter(EntityRenderer.class, Mapping.name("renderHand", "field_175074_C"), boolean.class));
 
             Preconditions.checkNotNull(DELEGATE.setupCameraTransform);
             Preconditions.checkNotNull(DELEGATE.updateFogColor);

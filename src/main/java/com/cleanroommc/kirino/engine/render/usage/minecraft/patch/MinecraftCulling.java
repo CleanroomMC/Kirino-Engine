@@ -1,5 +1,6 @@
 package com.cleanroommc.kirino.engine.render.usage.minecraft.patch;
 
+import com.cleanroommc.cleanroom.util.Mapping;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -41,7 +42,7 @@ public class MinecraftCulling {
         static final Delegate DELEGATE;
 
         static {
-            DELEGATE = new Delegate(ReflectionUtils.getFieldGetter(ChunkProviderClient.class, "loadedChunks", "field_73236_b", Long2ObjectMap.class));
+            DELEGATE = new Delegate(ReflectionUtils.getFieldGetter(ChunkProviderClient.class, Mapping.name("loadedChunks", "field_73236_b"), Long2ObjectMap.class));
 
             Preconditions.checkNotNull(DELEGATE.loadedChunksGetter);
         }

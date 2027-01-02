@@ -1,5 +1,6 @@
 package com.cleanroommc.kirino.engine.render.usage.minecraft.utils;
 
+import com.cleanroommc.cleanroom.util.Mapping;
 import com.cleanroommc.kirino.engine.render.usage.ecs.struct.BlockInfo;
 import com.cleanroommc.kirino.engine.render.usage.minecraft.semantic.BlockModelType;
 import com.cleanroommc.kirino.engine.render.usage.minecraft.semantic.BlockUnifier;
@@ -158,10 +159,10 @@ public class BlockMeshGenerator {
 
         static {
             DELEGATE = new Delegate(
-                    ReflectionUtils.getFieldGetter(Minecraft.class, "blockRenderDispatcher", "field_175618_aM", BlockRendererDispatcher.class),
-                    ReflectionUtils.getFieldGetter(BlockRendererDispatcher.class, "blockModelRenderer", "field_175027_c", BlockModelRenderer.class),
-                    ReflectionUtils.getFieldGetter(BlockRendererDispatcher.class, "fluidRenderer", "field_175025_e", BlockFluidRenderer.class),
-                    ReflectionUtils.getFieldGetter(BufferBuilder.class, "byteBuffer", "field_179001_a", ByteBuffer.class));
+                    ReflectionUtils.getFieldGetter(Minecraft.class, Mapping.name("blockRenderDispatcher", "field_175618_aM"), BlockRendererDispatcher.class),
+                    ReflectionUtils.getFieldGetter(BlockRendererDispatcher.class, Mapping.name("blockModelRenderer", "field_175027_c"), BlockModelRenderer.class),
+                    ReflectionUtils.getFieldGetter(BlockRendererDispatcher.class, Mapping.name("fluidRenderer", "field_175025_e"), BlockFluidRenderer.class),
+                    ReflectionUtils.getFieldGetter(BufferBuilder.class, Mapping.name("byteBuffer", "field_179001_a"), ByteBuffer.class));
 
             Preconditions.checkNotNull(DELEGATE.blockRendererDispatcherGetter);
             Preconditions.checkNotNull(DELEGATE.blockModelRendererGetter);

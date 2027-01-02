@@ -1,5 +1,6 @@
 package com.cleanroommc.kirino.engine.render.core.camera;
 
+import com.cleanroommc.cleanroom.util.Mapping;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import net.minecraft.client.Minecraft;
@@ -63,10 +64,10 @@ public class MinecraftCamera implements Camera {
 
         static {
             DELEGATE = new CameraInfoDelegate(
-                    ReflectionUtils.getFieldGetter(ActiveRenderInfo.class, "PROJECTION", "field_178813_c", FloatBuffer.class),
-                    ReflectionUtils.getFieldGetter(ActiveRenderInfo.class, "MODELVIEW", "field_178812_b", FloatBuffer.class),
-                    ReflectionUtils.getFieldGetter(Minecraft.class, "renderPartialTicksPaused", "field_193996_ah", float.class),
-                    ReflectionUtils.getFieldGetter(Minecraft.class, "player", "field_71439_g", EntityPlayerSP.class));
+                    ReflectionUtils.getFieldGetter(ActiveRenderInfo.class, Mapping.name("PROJECTION", "field_178813_c"), FloatBuffer.class),
+                    ReflectionUtils.getFieldGetter(ActiveRenderInfo.class, Mapping.name("MODELVIEW", "field_178812_b"), FloatBuffer.class),
+                    ReflectionUtils.getFieldGetter(Minecraft.class, Mapping.name("renderPartialTicksPaused", "field_193996_ah"), float.class),
+                    ReflectionUtils.getFieldGetter(Minecraft.class, Mapping.name("player", "field_71439_g"), EntityPlayerSP.class));
 
             Preconditions.checkNotNull(DELEGATE.projectionBuffer());
             Preconditions.checkNotNull(DELEGATE.viewRotationBuffer());

@@ -1,5 +1,6 @@
 package com.cleanroommc.kirino.engine.render.usage.scene;
 
+import com.cleanroommc.cleanroom.util.Mapping;
 import com.cleanroommc.kirino.KirinoClientDebug;
 import com.cleanroommc.kirino.ecs.api.CleanEntityHandle;
 import com.cleanroommc.kirino.ecs.api.EntityManager;
@@ -234,7 +235,7 @@ public class WorldControl {
                     ReflectionUtils.getFieldSetter(ChunkProviderClient.class, "unloadChunkCallback", BiConsumer.class),
                     ReflectionUtils.getFieldGetter(ChunkProviderClient.class, "loadChunkCallback", BiConsumer.class),
                     ReflectionUtils.getFieldGetter(ChunkProviderClient.class, "unloadChunkCallback", BiConsumer.class),
-                    ReflectionUtils.getFieldGetter(ChunkProviderClient.class, "loadedChunks", "field_73236_b", Long2ObjectMap.class));
+                    ReflectionUtils.getFieldGetter(ChunkProviderClient.class, Mapping.name("loadedChunks", "field_73236_b"), Long2ObjectMap.class));
 
             Preconditions.checkNotNull(DELEGATE.loadChunkCallbackSetter);
             Preconditions.checkNotNull(DELEGATE.unloadChunkCallbackSetter);
