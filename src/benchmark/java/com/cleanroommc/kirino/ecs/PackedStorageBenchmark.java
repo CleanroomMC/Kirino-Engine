@@ -1,10 +1,9 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
+import com.cleanroommc.cleanroom.util.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.component.Packed;
 import com.cleanroommc.kirino.ecs.api.storage.PrimitiveArray;
-import net.minecraftforge.fml.relauncher.Side;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -36,7 +35,7 @@ public class PackedStorageBenchmark {
 
     @Setup
     public void setup() {
-        CleanroomEnvironment.setSide(Side.CLIENT);
+        CleanroomEnvironment.setup(true, true, true);
         Class<? extends CleanComponent> type = switch (layout) {
             case "SOA" -> Separate.class;
             case "PACKED" -> Together.class;

@@ -1,18 +1,13 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
 import com.cleanroommc.kirino.config.KirinoConfig;
 import com.cleanroommc.kirino.ecs.api.EntityCommands;
 import com.cleanroommc.kirino.ecs.api.EntityQuery;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.job.ParallelJob;
-import com.cleanroommc.kirino.utils.ReflectionUtils;
-import com.google.common.base.Preconditions;
 import it.unimi.dsi.fastutil.objects.ReferenceArraySet;
 import it.unimi.dsi.fastutil.objects.ReferenceSet;
 import net.minecraft.launchwrapper.Launch;
-import net.minecraftforge.fml.relauncher.FMLInjectionData;
-import net.minecraftforge.fml.relauncher.Side;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,16 +32,11 @@ class QueryCacheTest {
 
     @BeforeAll
     static void initializeEnvironment() throws Exception {
-        CleanroomEnvironment.setSide(Side.CLIENT);
-        var field = Preconditions.checkNotNull(ReflectionUtils.getField(FMLInjectionData.class, "minecraftHome", File.class));
-        File previous = (File) field.get();
         File previousLaunch = Launch.minecraftHome;
         try {
-            field.set(home.toFile());
             Launch.minecraftHome = home.toFile();
             Class.forName(KirinoConfig.class.getName(), true, KirinoConfig.class.getClassLoader());
         } finally {
-            field.set(previous);
             Launch.minecraftHome = previousLaunch;
         }
     }

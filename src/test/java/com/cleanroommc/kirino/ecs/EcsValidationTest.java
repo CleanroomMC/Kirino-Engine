@@ -7,10 +7,7 @@ import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.job.JobExternalDataQuery;
 import com.cleanroommc.kirino.ecs.api.job.JobScheduler;
 import com.cleanroommc.kirino.ecs.api.job.ParallelJob;
-import com.cleanroommc.kirino.utils.ReflectionUtils;
-import com.google.common.base.Preconditions;
 import net.minecraft.launchwrapper.Launch;
-import net.minecraftforge.fml.relauncher.FMLInjectionData;
 import org.joml.Vector3f;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -188,15 +185,11 @@ class EcsValidationTest {
 
     @Test
     void testSchedulerInputValidation() throws Exception {
-        var homeField = Preconditions.checkNotNull(ReflectionUtils.getField(FMLInjectionData.class, "minecraftHome", File.class));
-        File previousHome = (File) homeField.get();
         File previousLaunchHome = Launch.minecraftHome;
         try {
-            homeField.set(temporaryDirectory.toFile());
             Launch.minecraftHome = temporaryDirectory.toFile();
             Class.forName(KirinoConfig.class.getName(), true, KirinoConfig.class.getClassLoader());
         } finally {
-            homeField.set(previousHome);
             Launch.minecraftHome = previousLaunchHome;
         }
 

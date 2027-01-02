@@ -26,7 +26,7 @@ public class DirectStorageBenchmark {
 
     @Setup
     public void setup() {
-        com.cleanroommc.common.CleanroomEnvironment.setSide(net.minecraftforge.fml.relauncher.Side.CLIENT);
+        com.cleanroommc.cleanroom.util.CleanroomEnvironment.setup(true, true, true);
         StructRegistry structs = new StructRegistry();
         structs.registerStructType("child", Child.class, new MemberLayout("seed", "flag"),
                 new StructDef(new FieldDef(ScalarType.LONG), new FieldDef(ScalarType.BOOL)));

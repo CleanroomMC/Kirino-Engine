@@ -1,6 +1,5 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
@@ -19,7 +18,6 @@ import com.cleanroommc.kirino.engine.render.usage.task.job.*;
 import com.cleanroommc.kirino.engine.render.usage.task.system.*;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
-import net.minecraftforge.fml.relauncher.Side;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,7 +36,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class RendererExternalBindingTest {
 
     private static ComponentRegistry rendererComponents() throws ClassNotFoundException {
-        CleanroomEnvironment.setSide(Side.CLIENT);
         StructRegistry structs = new StructRegistry();
         FieldRegistry fields = new FieldRegistry(structs);
         for (ScalarType scalar : ScalarType.values()) {

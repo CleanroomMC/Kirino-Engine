@@ -1,6 +1,6 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
+import com.cleanroommc.cleanroom.util.CleanroomEnvironment;
 import com.cleanroommc.kirino.config.KirinoConfig;
 import com.cleanroommc.kirino.ecs.api.EntityCommands;
 import com.cleanroommc.kirino.ecs.api.EntityQuery;
@@ -9,8 +9,6 @@ import com.cleanroommc.kirino.ecs.api.job.ParallelJob;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import net.minecraft.launchwrapper.Launch;
-import net.minecraftforge.fml.relauncher.FMLInjectionData;
-import net.minecraftforge.fml.relauncher.Side;
 import org.jspecify.annotations.NonNull;
 import org.openjdk.jmh.annotations.*;
 
@@ -53,17 +51,13 @@ public class QueryPreparationBenchmark {
 
     @Setup
     public void setup() throws Exception {
-        CleanroomEnvironment.setSide(Side.CLIENT);
-        var field = Preconditions.checkNotNull(ReflectionUtils.getField(FMLInjectionData.class, "minecraftHome", File.class));
-        File previous = (File) field.get();
+        CleanroomEnvironment.setup(true, true, true);
         File previousLaunch = Launch.minecraftHome;
         try {
             File home = Files.createTempDirectory("kirino-query-jmh").toFile();
-            field.set(home);
             Launch.minecraftHome = home;
             Class.forName(KirinoConfig.class.getName(), true, KirinoConfig.class.getClassLoader());
         } finally {
-            field.set(previous);
             Launch.minecraftHome = previousLaunch;
         }
 

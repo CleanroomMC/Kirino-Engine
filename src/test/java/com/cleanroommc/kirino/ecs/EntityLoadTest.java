@@ -1,6 +1,5 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
@@ -11,9 +10,7 @@ import com.cleanroommc.kirino.engine.render.usage.scene.gpu_meshlet.MeshletGpuRe
 import com.cleanroommc.kirino.engine.resource.ResourceLayout;
 import com.cleanroommc.kirino.engine.resource.ResourceStorage;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
-import net.minecraftforge.fml.relauncher.Side;
 import org.jspecify.annotations.NonNull;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,11 +30,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @Timeout(120)
 class EntityLoadTest {
-
-    @BeforeAll
-    static void initializeSide() {
-        CleanroomEnvironment.setSide(Side.CLIENT);
-    }
 
     private static ComponentRegistry registry() {
         FieldRegistry fields = new FieldRegistry(new StructRegistry());

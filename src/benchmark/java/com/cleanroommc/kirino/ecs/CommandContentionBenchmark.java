@@ -1,8 +1,7 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
+import com.cleanroommc.cleanroom.util.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
-import net.minecraftforge.fml.relauncher.Side;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.infra.ThreadParams;
 
@@ -24,7 +23,7 @@ public class CommandContentionBenchmark {
 
         @Setup(Level.Trial)
         public void setup() {
-            CleanroomEnvironment.setSide(Side.CLIENT);
+            CleanroomEnvironment.setup(true, true, true);
             FieldRegistry fields = new FieldRegistry(new StructRegistry());
             fields.registerFieldType("int", int.class, new FieldDef(ScalarType.INT));
             fields.lock();

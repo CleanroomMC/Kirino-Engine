@@ -1,9 +1,8 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
+import com.cleanroommc.cleanroom.util.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.storage.PrimitiveArray;
-import net.minecraftforge.fml.relauncher.Side;
 import org.joml.Matrix4f;
 import org.openjdk.jmh.annotations.*;
 
@@ -34,7 +33,7 @@ public class PoolCapacityBenchmark {
 
     @Setup
     public void setup() {
-        CleanroomEnvironment.setSide(Side.CLIENT);
+        CleanroomEnvironment.setup(true, true, true);
         FieldRegistry fields = new FieldRegistry(new StructRegistry());
         for (ScalarType type : ScalarType.values()) {
             fields.registerFieldType(type.name(), type.clazz, new FieldDef(type));

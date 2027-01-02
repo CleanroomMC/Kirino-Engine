@@ -1,12 +1,11 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
+import com.cleanroommc.cleanroom.util.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.EntityCommands;
 import com.cleanroommc.kirino.ecs.api.EntityQuery;
 import com.cleanroommc.kirino.ecs.api.job.JobExternalDataQuery;
 import com.cleanroommc.kirino.ecs.api.job.ParallelJob;
 import com.google.common.base.Preconditions;
-import net.minecraftforge.fml.relauncher.Side;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.openjdk.jmh.annotations.*;
@@ -32,7 +31,7 @@ public class ExternalDataBindingBenchmark {
 
     @Setup
     public void setup() {
-        CleanroomEnvironment.setSide(Side.CLIENT);
+        CleanroomEnvironment.setup(true, true, true);
         FieldRegistry types = new FieldRegistry(new StructRegistry());
         types.lock();
         ComponentRegistry components = new ComponentRegistry(types);

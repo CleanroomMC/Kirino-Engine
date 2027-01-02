@@ -1,6 +1,6 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
+import com.cleanroommc.cleanroom.util.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.storage.PrimitiveArray;
 import org.joml.*;
@@ -41,7 +41,7 @@ public class MigrationBenchmark {
 
     @Setup
     public void setup() {
-        CleanroomEnvironment.setSide(net.minecraftforge.fml.relauncher.Side.CLIENT);
+        CleanroomEnvironment.setup(true, true, true);
         StructRegistry structs = new StructRegistry();
         structs.registerStructType("child", Child.class, new MemberLayout("id", "position", "matrix"),
                 new StructDef(new FieldDef(ScalarType.INT), new FieldDef(ScalarType.VEC3), new FieldDef(ScalarType.MAT4)));

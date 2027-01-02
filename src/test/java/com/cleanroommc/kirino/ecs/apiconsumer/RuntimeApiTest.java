@@ -2,7 +2,6 @@ package com.cleanroommc.kirino.ecs.apiconsumer;
 
 import com.cleanroommc.cleanroom.event.EventScope;
 import com.cleanroommc.cleanroom.event.Events;
-import com.cleanroommc.common.CleanroomEnvironment;
 import com.cleanroommc.kirino.config.KirinoConfig;
 import com.cleanroommc.kirino.ecs.api.CleanECSRuntime;
 import com.cleanroommc.kirino.ecs.api.EntityCommands;
@@ -17,11 +16,7 @@ import com.cleanroommc.kirino.ecs.api.job.event.JobRegistrationEvent;
 import com.cleanroommc.kirino.ecs.api.storage.PrimitiveArray;
 import com.cleanroommc.kirino.ecs.api.system.CleanSystem;
 import com.cleanroommc.kirino.ecs.api.world.CleanWorld;
-import com.cleanroommc.kirino.utils.ReflectionUtils;
-import com.google.common.base.Preconditions;
 import net.minecraft.launchwrapper.Launch;
-import net.minecraftforge.fml.relauncher.FMLInjectionData;
-import net.minecraftforge.fml.relauncher.Side;
 import org.apache.logging.log4j.LogManager;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
@@ -43,16 +38,11 @@ public class RuntimeApiTest {
     }
 
     public static CleanECSRuntime runtimeWithRegistration(Path home, Registration registration) throws Exception {
-        CleanroomEnvironment.setSide(Side.CLIENT);
-        var homeField = Preconditions.checkNotNull(ReflectionUtils.getField(FMLInjectionData.class, "minecraftHome", File.class));
-        File previousHome = (File) homeField.get();
         File previousLaunch = Launch.minecraftHome;
         try {
-            homeField.set(home.toFile());
             Launch.minecraftHome = home.toFile();
             Class.forName(KirinoConfig.class.getName(), true, KirinoConfig.class.getClassLoader());
         } finally {
-            homeField.set(previousHome);
             Launch.minecraftHome = previousLaunch;
         }
 

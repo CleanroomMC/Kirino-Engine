@@ -25,7 +25,7 @@ public class PreparedSchemaBenchmark {
 
     @Setup
     public void setup() {
-        com.cleanroommc.common.CleanroomEnvironment.setSide(net.minecraftforge.fml.relauncher.Side.CLIENT);
+        com.cleanroommc.cleanroom.util.CleanroomEnvironment.setup(true, true, true);
         prepared = new StructRegistry();
         legacy = new LegacyStructRegistry();
         MemberLayout leafMembers = new MemberLayout("count", "position");

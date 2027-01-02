@@ -1,11 +1,10 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
+import com.cleanroommc.cleanroom.util.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
 import com.cleanroommc.kirino.engine.render.usage.ecs.component.MeshletComponent;
-import net.minecraftforge.fml.relauncher.Side;
 
 import java.util.Locale;
 import java.util.Random;
@@ -18,7 +17,7 @@ final class EntityLoadFixture {
     final String idField;
 
     EntityLoadFixture(String schema) throws ClassNotFoundException {
-        CleanroomEnvironment.setSide(Side.CLIENT);
+        CleanroomEnvironment.setup(true, true, true);
         StructRegistry structs = new StructRegistry();
         FieldRegistry fields = new FieldRegistry(structs);
         for (ScalarType scalar : ScalarType.values()) {

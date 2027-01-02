@@ -1,6 +1,6 @@
 package com.cleanroommc.kirino.ecs;
 
-import com.cleanroommc.common.CleanroomEnvironment;
+import com.cleanroommc.cleanroom.util.CleanroomEnvironment;
 import com.cleanroommc.kirino.ecs.api.component.CleanComponent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.ComponentScanningEvent;
 import com.cleanroommc.kirino.ecs.api.component.scan.event.StructScanningEvent;
@@ -9,7 +9,6 @@ import com.cleanroommc.kirino.engine.render.usage.ecs.component.ChunkComponent;
 import com.cleanroommc.kirino.engine.render.usage.ecs.component.MeshletComponent;
 import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
-import net.minecraftforge.fml.relauncher.Side;
 import org.openjdk.jmh.annotations.*;
 
 import java.lang.invoke.MethodHandle;
@@ -38,7 +37,7 @@ public class CallbackFieldReadBenchmark {
 
     @Setup
     public void setup() throws Throwable {
-        CleanroomEnvironment.setSide(Side.CLIENT);
+        CleanroomEnvironment.setup(true, true, true);
         StructRegistry structs = new StructRegistry();
         FieldRegistry fields = new FieldRegistry(structs);
         for (ScalarType type : ScalarType.values()) {

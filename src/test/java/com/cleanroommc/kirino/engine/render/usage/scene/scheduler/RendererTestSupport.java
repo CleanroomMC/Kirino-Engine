@@ -1,6 +1,5 @@
 package com.cleanroommc.kirino.engine.render.usage.scene.scheduler;
 
-import com.cleanroommc.common.CleanroomEnvironment;
 import com.cleanroommc.kirino.KirinoClientDebug;
 import com.cleanroommc.kirino.config.KirinoConfig;
 import com.cleanroommc.kirino.ecs.api.system.exegraph.SystemExeFlowGraph;
@@ -13,8 +12,6 @@ import com.cleanroommc.kirino.utils.ReflectionUtils;
 import com.google.common.base.Preconditions;
 import com.google.common.base.Throwables;
 import net.minecraft.launchwrapper.Launch;
-import net.minecraftforge.fml.relauncher.FMLInjectionData;
-import net.minecraftforge.fml.relauncher.Side;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -41,16 +38,11 @@ public final class RendererTestSupport {
             ReflectionUtils.getFieldSetter(KirinoClientDebug.class, "meshletGpuTimeline", DebugDataHandle.class));
 
     public static void initializeConfig(Path home) throws Exception {
-        CleanroomEnvironment.setSide(Side.CLIENT);
-        var homeField = Preconditions.checkNotNull(ReflectionUtils.getField(FMLInjectionData.class, "minecraftHome", File.class));
-        File previousHome = (File) homeField.get();
         File previousLaunch = Launch.minecraftHome;
         try {
-            homeField.set(home.toFile());
             Launch.minecraftHome = home.toFile();
             Class.forName(KirinoConfig.class.getName(), true, KirinoConfig.class.getClassLoader());
         } finally {
-            homeField.set(previousHome);
             Launch.minecraftHome = previousLaunch;
         }
     }
